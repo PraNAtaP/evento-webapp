@@ -70,7 +70,7 @@ export function frame(p, archScale = 2.2, reduced = false) {
  */
 export function archScaleFor(w, h) {
     const k = Math.max(w / 1536, h / 1024);
-    return Math.max(1.85, (1.16 * w) / (ARCH_SPAN_PX * k));
+    return Math.max(1.85, (1.08 * w) / (ARCH_SPAN_PX * k));
 }
 // #endregion
 
