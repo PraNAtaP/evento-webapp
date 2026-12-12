@@ -8,7 +8,7 @@ test.describe("EVENTO Platform - E2E Integration Testing", () => {
     test("1. Akses halaman awal landing page dan navigasi ke login EVENTO", async ({ page }) => {
         await page.goto("/");
         // Pengguna yang belum login melihat landing page Evento
-        await expect(page.getByRole("heading", { name: "EVENTO" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Evento" })).toBeVisible();
 
         // Klik tombol masuk menuju halaman login
         await page.getByRole("link", { name: /^Masuk$/i }).first().click();

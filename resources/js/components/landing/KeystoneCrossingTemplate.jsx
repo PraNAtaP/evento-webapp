@@ -1,8 +1,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { ARCH_SPAN_PX, BridgeArchSvg, EventVenueSvg, HeroSceneSvg } from "./EventoIllustrations";
 import "./keystoneCrossing.css";
-
-const ASSETS = "https://kedhar-components.pages.dev/keystone-crossing-template/";
 
 // #region motion
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -17,7 +16,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 export const STOPS = { intro: 0, bridge: 0.27, town: 0.55, work: 0.84 };
 
 /**
- * Koreografi animasi scroll (dipertahankan persis sesuai template).
+ * Koreografi animasi scroll (timing, easing, blur, dan prefers-reduced-motion dipertahankan).
  */
 export function frame(p, archScale = 2.2, reduced = false) {
     const out1 = smooth(seg(p, 0.075, 0.135));
@@ -65,9 +64,13 @@ export function frame(p, archScale = 2.2, reduced = false) {
     };
 }
 
+/**
+ * Menghitung skala zoom sesuai lebar bukaan lengkungan baru (ARCH_SPAN_PX = 680 dari 1536 px)
+ * agar lengkungan membingkai layar lalu terlewati mulus tanpa celah.
+ */
 export function archScaleFor(w, h) {
     const k = Math.max(w / 1536, h / 1024);
-    return Math.max(1.85, (1.31 * w) / (745 * k));
+    return Math.max(1.85, (1.16 * w) / (ARCH_SPAN_PX * k));
 }
 // #endregion
 
@@ -162,7 +165,6 @@ export default function KeystoneCrossingTemplate({
     height = "100svh",
     length = 7,
     loginPath = "/login",
-    assetBase = ASSETS,
     className,
     style,
 }) {
@@ -170,7 +172,6 @@ export default function KeystoneCrossingTemplate({
     const pin = React.useRef(null);
     const [section, setSection] = React.useState(0);
     const [slide, setSlide] = React.useState(0);
-    const pic = (k) => assetBase + k + ".webp";
 
     React.useEffect(() => {
         const t = track.current;
@@ -297,33 +298,19 @@ export default function KeystoneCrossingTemplate({
             <div ref={track} className="kx-track" style={{ height: "calc(" + height + " * " + length + ")" }}>
                 <div ref={pin} className="kx-pin" style={{ height }}>
                     <div className="kx-scene kx-s1">
-                        <img
-                            className="kx-bg"
-                            src={pic("hero")}
-                            alt="Jembatan batu lengkung di antara dua menara di atas sungai pirus"
-                            width={1536}
-                            height={1024}
-                            draggable={false}
-                        />
+                        <HeroSceneSvg className="kx-bg" />
                         <div className="kx-wash" style={{ opacity: 0 }} />
-                        <img className="kx-br" src={pic("bridge")} alt="" width={1536} height={1024} draggable={false} />
+                        <BridgeArchSvg className="kx-br" />
                     </div>
                     <div className="kx-scene kx-s2" style={{ opacity: 0, visibility: "hidden" }}>
-                        <img
-                            src={pic("town")}
-                            alt="Kota tua di tepi sungai dengan bangunan batu dan kubah"
-                            width={1536}
-                            height={1024}
-                            draggable={false}
-                            loading="eager"
-                        />
+                        <EventVenueSvg />
                         <div className="kx-scrim" style={{ opacity: 0 }} />
                     </div>
                     <div className="kx-shade" />
 
                     <nav className="kx-nav" aria-label="Navigasi bagian">
-                        <a className="kx-brand" href="#" onClick={go("intro")}>
-                            Evento
+                        <a className="kx-brand" href="#" onClick={go("intro")} aria-label="Evento - Beranda">
+                            <img src="/logo.png" alt="Evento" className="kx-brand-logo" />
                         </a>
                         <div className="kx-links">
                             {NAV.map(([label, stop], i) => (
@@ -338,7 +325,7 @@ export default function KeystoneCrossingTemplate({
                     </nav>
 
                     <h1 className="kx-title" aria-label="Evento">
-                        EVENTO
+                        Evento
                     </h1>
                     <div className="kx-hero">
                         <p>
@@ -375,7 +362,7 @@ export default function KeystoneCrossingTemplate({
                             <div>
                                 <b>3</b>
                                 <span>
-                                    Peran terhubung:
+                                    Peran pengguna:
                                     <br />
                                     EO, Klien &amp; Vendor
                                 </span>
@@ -460,21 +447,24 @@ export default function KeystoneCrossingTemplate({
                             vendor dalam satu platform.
                         </p>
                         <Link className="kx-mail" to={loginPath}>
-                            Masuk ke Platform <Icon name="arrow" />
+                            Masuk ke Evento <Icon name="arrow" />
                         </Link>
-                        <div className="kx-clients" aria-label="Pengguna platform">
-                            <span>EO (Event Organizer)</span>
+                        <div className="kx-clients" aria-label="Peran pengguna">
+                            <span>EO</span>
                             <span>Klien</span>
                             <span>Vendor</span>
                         </div>
                     </div>
                 </div>
                 <div className="kx-photo">
-                    <img src={pic("town")} alt="" width={1536} height={1024} loading="lazy" draggable={false} />
+                    <EventVenueSvg />
                     <span>Dari perencanaan awal hingga hari pelaksanaan.</span>
                 </div>
                 <div className="kx-foot">
-                    <span>© 2026 Evento</span>
+                    <div className="kx-foot-brand">
+                        <img src="/logo.png" alt="Evento" className="kx-foot-logo" />
+                        <span>© 2026 Evento</span>
+                    </div>
                     <nav aria-label="Footer">
                         <a href="#" onClick={go("intro")}>
                             Kembali ke atas
