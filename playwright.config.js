@@ -24,7 +24,7 @@ export default defineConfig({
     ],
     /* Jalankan PHP artisan serve jika server lokal belum aktif */
     webServer: {
-        command: "php artisan serve --port=8000",
+        command: "/opt/homebrew/bin/php artisan serve --port=8000 --host=127.0.0.1",
         url: "http://127.0.0.1:8000",
         reuseExistingServer: true,
         timeout: 120 * 1000,
