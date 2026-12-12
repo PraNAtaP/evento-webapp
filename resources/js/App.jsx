@@ -33,6 +33,7 @@ import ProgressApprovalPage from './pages/admin/ProgressApprovalPage';
 import VerifyEmailNotice from "./pages/auth/VerifyEmailNotice";
 import ProfileSettingsPage from "./pages/profile/ProfileSettingsPage";
 import NotFoundPage from "./pages/error/NotFoundPage";
+import LandingPage from "@/pages/LandingPage";
 
 const queryClient = new QueryClient();
 
@@ -57,7 +58,7 @@ function RootRedirect() {
         );
     }
 
-    return <Navigate to="/login" replace />;
+    return <LandingPage />;
 }
 
 export default function App() {

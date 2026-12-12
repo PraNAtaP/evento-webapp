@@ -5,12 +5,16 @@ test.describe("EVENTO Platform - E2E Integration Testing", () => {
         await page.setViewportSize({ width: 1280, height: 800 });
     });
 
-    test("1. Akses halaman awal dan identitas platform EVENTO", async ({ page }) => {
+    test("1. Akses halaman awal landing page dan navigasi ke login EVENTO", async ({ page }) => {
         await page.goto("/");
-        // Sistem me-redirect pengguna yang belum login ke /login
+        // Pengguna yang belum login melihat landing page Evento
+        await expect(page.getByRole("heading", { name: "Evento" })).toBeVisible();
+
+        // Klik tombol masuk menuju halaman login
+        await page.getByRole("link", { name: /^Masuk$/i }).first().click();
         await expect(page).toHaveURL(/.*login.*/);
 
-        // Pastikan logo EVENTO tampil di halaman
+        // Pastikan logo EVENTO tampil di halaman login
         const logo = page.locator("img[alt='EVENTO']").first();
         await expect(logo).toBeVisible();
 
