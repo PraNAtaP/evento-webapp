@@ -6,7 +6,10 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [token, setToken] = useState(() => localStorage.getItem("auth_token"));
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(() => {
+        const urlToken = new URLSearchParams(window.location.search).get("token");
+        return Boolean(urlToken || localStorage.getItem("auth_token"));
+    });
 
     useEffect(() => {
         const initAuth = async () => {

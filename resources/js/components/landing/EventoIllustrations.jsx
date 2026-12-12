@@ -87,9 +87,9 @@ export function HeroSceneSvg({ className = "kx-bg" }) {
                 <path d="M 1460 120 L 1504 106 L 1488 162 Z" fill="#9CCFDA" />
             </g>
 
-            {/* Untaian lampu kecil hangat di sisi bukit */}
+            {/* Untaian lampu kecil hangat di sisi bukit & bingkai dalam */}
             <path
-                d="M 40 772 Q 200 822 370 784 M 1166 784 Q 1336 822 1496 772"
+                d="M 40 772 Q 200 822 370 784 M 508 518 Q 768 575 1028 518 M 1166 784 Q 1336 822 1496 772"
                 fill="none"
                 stroke="#3E4A40"
                 strokeWidth="5"
@@ -100,6 +100,10 @@ export function HeroSceneSvg({ className = "kx-bg" }) {
                 <circle cx="155" cy="801" r="10" fill="#FDE6D2" />
                 <circle cx="222" cy="804" r="10" fill="#E9A690" />
                 <circle cx="290" cy="798" r="10" fill="#FFF5EE" />
+                <circle cx="578" cy="532" r="8" fill="#FFF5EE" />
+                <circle cx="670" cy="544" r="8" fill="#FDE6D2" />
+                <circle cx="866" cy="544" r="8" fill="#FDE6D2" />
+                <circle cx="958" cy="532" r="8" fill="#FFF5EE" />
                 <circle cx="1246" cy="798" r="10" fill="#FFF5EE" />
                 <circle cx="1314" cy="804" r="10" fill="#E9A690" />
                 <circle cx="1381" cy="801" r="10" fill="#FDE6D2" />
