@@ -65,12 +65,14 @@ export function frame(p, archScale = 2.2, reduced = false) {
 }
 
 /**
- * Menghitung skala zoom sesuai lebar bukaan lengkungan baru (ARCH_SPAN_PX = 680 dari 1536 px)
- * agar lengkungan membingkai layar lalu terlewati mulus tanpa celah.
+ * Menghitung skala zoom sesuai lebar bukaan lengkungan (ARCH_SPAN_PX = 630 dari 1536 px).
+ * Pada layar tegak (portrait) dipastikan nilai zoom cukup agar lengkungan tetap melewati
+ * batas atas maupun samping layar dengan mulus saat kamera melintas.
  */
 export function archScaleFor(w, h) {
     const k = Math.max(w / 1536, h / 1024);
-    return Math.max(1.85, (1.08 * w) / (ARCH_SPAN_PX * k));
+    const minPortraitScale = h > w ? 2.05 : 1.85;
+    return Math.max(minPortraitScale, (1.08 * w) / (ARCH_SPAN_PX * k));
 }
 // #endregion
 
@@ -142,7 +144,8 @@ function Icon({ name }) {
         arrow: <path d="M7 17 17 7M8 7h9v9" />,
         left: <path d="M19 12H5M11 6l-6 6 6 6" />,
         right: <path d="M5 12h14M13 6l6 6-6 6" />,
-        down: <path d="m6 9 6 6 6-6" />,
+        menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+        close: <path d="M6 6l12 12M18 6 6 18" />,
     };
     return (
         <svg
@@ -170,10 +173,51 @@ export default function KeystoneCrossingTemplate({
 }) {
     const track = React.useRef(null);
     const pin = React.useRef(null);
+    const navRef = React.useRef(null);
+    const touchStartX = React.useRef(null);
     const [section, setSection] = React.useState(0);
     const [slide, setSlide] = React.useState(0);
+    const [menuOpen, setMenuOpen] = React.useState(false);
+    const [isMobile, setIsMobile] = React.useState(() =>
+        typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)").matches : false
+    );
+
+    const last = isMobile ? CARDS.length - 1 : CARDS.length - 2;
 
     React.useEffect(() => {
+        const mqMobile = window.matchMedia("(max-width: 767px)");
+        const onMediaChange = (e) => {
+            setIsMobile(e.matches);
+            if (!e.matches) setMenuOpen(false);
+        };
+        setIsMobile(mqMobile.matches);
+        mqMobile.addEventListener("change", onMediaChange);
+        return () => mqMobile.removeEventListener("change", onMediaChange);
+    }, []);
+
+    React.useEffect(() => {
+        setSlide((s) => Math.min(s, last));
+    }, [last]);
+
+    React.useEffect(() => {
+        if (!menuOpen) return;
+        const onKey = (e) => {
+            if (e.key === "Escape") setMenuOpen(false);
+        };
+        const onPointerDown = (e) => {
+            if (navRef.current && !navRef.current.contains(e.target)) {
+                setMenuOpen(false);
+            }
+        };
+        window.addEventListener("keydown", onKey);
+        window.addEventListener("pointerdown", onPointerDown);
+        return () => {
+            window.removeEventListener("keydown", onKey);
+            window.removeEventListener("pointerdown", onPointerDown);
+        };
+    }, [menuOpen]);
+
+    React.useLayoutEffect(() => {
         const t = track.current;
         const root = pin.current;
         if (!t || !root) return;
@@ -189,12 +233,14 @@ export default function KeystoneCrossingTemplate({
             scrim: q(".kx-scrim"),
             town: q(".kx-town"),
             cards: q(".kx-cards"),
+            cardsDrift: q(".kx-cards-drift"),
             hint: q(".kx-hint"),
         };
         const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
         let shown = -1;
         let cur = -1;
         let raf = 0;
+        let lastTs = 0;
         const blur = (b) => (b > 0.05 ? "blur(" + b.toFixed(2) + "px)" : "none");
         const target = () => {
             const r = t.getBoundingClientRect();
@@ -203,10 +249,13 @@ export default function KeystoneCrossingTemplate({
         };
         const paint = (p) => {
             const f = frame(p, archScaleFor(root.clientWidth, root.clientHeight), mq.matches);
+            const mobileView = root.clientWidth <= 767;
+            // Di HP kartu sudah mengisi lebar layar sehingga tidak digeser keluar oleh drift scroll
+            const cardsDriftX = mobileView ? 0 : f.cardsX;
             el.s1.style.transform =
                 "translate3d(0," + f.s1Y.toFixed(3) + "%,0) scale(" + f.s1Scale.toFixed(4) + ")";
             el.s1.style.opacity = f.s1O.toFixed(3);
-            el.s1.style.visibility = f.s1O < 0.002 ? "hidden" : "";
+            el.s1.style.visibility = f.s1O < 0.002 ? "hidden" : "visible";
             el.bg.style.filter = blur(f.bgBlur);
             el.wash.style.opacity = f.wash.toFixed(3);
             el.title.style.cssText =
@@ -216,12 +265,15 @@ export default function KeystoneCrossingTemplate({
                 blur(f.titleB) +
                 ";transform:translate3d(0," +
                 f.titleY.toFixed(1) +
-                "px,0)";
+                "px,0);visibility:" +
+                (f.titleO < 0.01 ? "hidden" : "visible");
             el.hero.style.opacity = f.heroO.toFixed(3);
             el.hero.style.filter = blur(f.heroB);
             el.hero.style.transform = "translate3d(-50%," + f.heroY.toFixed(1) + "px,0)";
-            el.hero.style.visibility = f.heroO < 0.01 ? "hidden" : "";
-            el.hint.style.opacity = (1 - seg(p, 0, 0.04)).toFixed(3);
+            el.hero.style.visibility = f.heroO < 0.01 ? "hidden" : "visible";
+            const hintO = 1 - seg(p, 0, 0.04);
+            el.hint.style.opacity = hintO.toFixed(3);
+            el.hint.style.visibility = hintO < 0.01 ? "hidden" : "visible";
             el.arch.style.cssText =
                 "opacity:" +
                 f.archO.toFixed(3) +
@@ -234,7 +286,7 @@ export default function KeystoneCrossingTemplate({
             el.s2.style.opacity = f.s2O.toFixed(3);
             el.s2.style.filter = blur(f.s2B);
             el.s2.style.transform = "scale(" + f.s2Scale.toFixed(4) + ")";
-            el.s2.style.visibility = f.s2O < 0.002 ? "hidden" : "";
+            el.s2.style.visibility = f.s2O < 0.002 ? "hidden" : "visible";
             el.scrim.style.opacity = f.scrim.toFixed(3);
             el.town.style.cssText =
                 "opacity:" +
@@ -250,37 +302,69 @@ export default function KeystoneCrossingTemplate({
                 f.cardsO.toFixed(3) +
                 ";filter:" +
                 blur(f.cardsB) +
-                ";transform:translate3d(" +
-                f.cardsX.toFixed(2) +
-                "vw,0,0);visibility:" +
+                ";visibility:" +
                 (f.cardsO < 0.01 ? "hidden" : "visible");
+            el.cardsDrift.style.transform = "translate3d(" + cardsDriftX.toFixed(2) + "vw,0,0)";
             if (f.section !== shown) setSection((shown = f.section));
         };
-        const tick = () => {
+        const tick = (ts) => {
             raf = 0;
             const goal = target();
-            cur = cur < 0 || mq.matches ? goal : cur + (goal - cur) * 0.14;
+            const dt = lastTs > 0 ? Math.min(0.1, Math.max(0.001, (ts - lastTs) / 1000)) : 1 / 60;
+            lastTs = ts;
+            const alpha = 1 - Math.exp(-10 * dt);
+            cur = cur < 0 || mq.matches ? goal : cur + (goal - cur) * alpha;
             if (Math.abs(goal - cur) < 0.0004) cur = goal;
             paint(cur);
-            if (cur !== goal) raf = requestAnimationFrame(tick);
+            if (cur !== goal) {
+                raf = requestAnimationFrame(tick);
+            } else {
+                lastTs = 0;
+            }
         };
         const kick = () => {
             if (!raf) raf = requestAnimationFrame(tick);
         };
-        tick();
-        window.addEventListener("scroll", kick, { passive: true });
+        const syncImmediate = () => {
+            if (raf) {
+                cancelAnimationFrame(raf);
+                raf = 0;
+            }
+            lastTs = 0;
+            cur = target();
+            paint(cur);
+        };
+        const navEntry = performance.getEntriesByType("navigation")?.[0];
+        if (navEntry && navEntry.type === "reload") {
+            const savedY = Number(sessionStorage.getItem("evento_landing_scroll"));
+            if (Number.isFinite(savedY) && savedY > 0) {
+                window.scrollTo({ top: savedY, behavior: "instant" });
+            }
+        }
+        const saveScroll = () => {
+            sessionStorage.setItem("evento_landing_scroll", String(Math.round(window.scrollY)));
+        };
+        const onScroll = () => {
+            saveScroll();
+            kick();
+        };
+        syncImmediate();
+        window.addEventListener("scroll", onScroll, { passive: true });
         window.addEventListener("resize", kick);
+        window.addEventListener("pageshow", syncImmediate);
         mq.addEventListener("change", kick);
         return () => {
             cancelAnimationFrame(raf);
-            window.removeEventListener("scroll", kick);
+            window.removeEventListener("scroll", onScroll);
             window.removeEventListener("resize", kick);
+            window.removeEventListener("pageshow", syncImmediate);
             mq.removeEventListener("change", kick);
         };
     }, []);
 
     const go = (stop) => (e) => {
         e.preventDefault();
+        setMenuOpen(false);
         const t = track.current;
         const root = pin.current;
         if (!t || !root) return;
@@ -292,23 +376,37 @@ export default function KeystoneCrossingTemplate({
         });
     };
 
-    const last = CARDS.length - 2;
+    const handleTouchStart = (e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+    };
+
+    const handleTouchEnd = (e) => {
+        if (touchStartX.current === null) return;
+        const endX = e.changedTouches[0]?.clientX;
+        if (typeof endX !== "number") return;
+        const dx = endX - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(dx) < 36) return;
+        if (dx < 0) setSlide((s) => Math.min(last, s + 1));
+        else setSlide((s) => Math.max(0, s - 1));
+    };
+
     return (
         <div className={"kx-root" + (className ? " " + className : "")} style={style}>
             <div ref={track} className="kx-track" style={{ height: "calc(" + height + " * " + length + ")" }}>
                 <div ref={pin} className="kx-pin" style={{ height }}>
                     <div className="kx-scene kx-s1">
                         <HeroSceneSvg className="kx-bg" />
-                        <div className="kx-wash" style={{ opacity: 0 }} />
+                        <div className="kx-wash" />
                         <BridgeArchSvg className="kx-br" />
                     </div>
-                    <div className="kx-scene kx-s2" style={{ opacity: 0, visibility: "hidden" }}>
+                    <div className="kx-scene kx-s2">
                         <EventVenueSvg />
-                        <div className="kx-scrim" style={{ opacity: 0 }} />
+                        <div className="kx-scrim" />
                     </div>
                     <div className="kx-shade" />
 
-                    <nav className="kx-nav" aria-label="Navigasi bagian">
+                    <nav ref={navRef} className="kx-nav" aria-label="Navigasi bagian">
                         <a className="kx-brand" href="#" onClick={go("intro")} aria-label="Evento - Beranda">
                             <img src="/logo.png" alt="Evento" className="kx-brand-logo" />
                         </a>
@@ -319,9 +417,36 @@ export default function KeystoneCrossingTemplate({
                                 </a>
                             ))}
                         </div>
-                        <Link className="kx-lang" to={loginPath}>
-                            Masuk <Icon name="arrow" />
-                        </Link>
+                        <div className="kx-nav-right">
+                            <button
+                                type="button"
+                                className="kx-menu-btn"
+                                aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+                                aria-expanded={menuOpen}
+                                aria-controls="kx-mobile-nav-menu"
+                                onClick={() => setMenuOpen((o) => !o)}
+                            >
+                                <Icon name={menuOpen ? "close" : "menu"} />
+                            </button>
+                            <Link className="kx-lang" to={loginPath}>
+                                Masuk <Icon name="arrow" />
+                            </Link>
+                        </div>
+                        {menuOpen && (
+                            <div id="kx-mobile-nav-menu" className="kx-mobile-menu">
+                                {NAV.map(([label, stop], i) => (
+                                    <a
+                                        key={stop}
+                                        href={"#" + stop}
+                                        className={section === i ? "on" : ""}
+                                        onClick={go(stop)}
+                                    >
+                                        <span>{label}</span>
+                                        <Icon name="arrow" />
+                                    </a>
+                                ))}
+                            </div>
+                        )}
                     </nav>
 
                     <h1 className="kx-title" aria-label="Evento">
@@ -348,7 +473,7 @@ export default function KeystoneCrossingTemplate({
                         Gulir
                     </div>
 
-                    <div className="kx-copy kx-arch" style={{ opacity: 0, visibility: "hidden" }}>
+                    <div className="kx-copy kx-arch">
                         <h2>
                             Satu jembatan untuk
                             <br />
@@ -378,7 +503,7 @@ export default function KeystoneCrossingTemplate({
                         </div>
                     </div>
 
-                    <div className="kx-copy kx-town" style={{ opacity: 0, visibility: "hidden" }}>
+                    <div className="kx-copy kx-town">
                         <h2>
                             Koordinasi rapi,
                             <br />
@@ -393,21 +518,27 @@ export default function KeystoneCrossingTemplate({
                         </Link>
                     </div>
 
-                    <div className="kx-cards" style={{ opacity: 0, visibility: "hidden" }}>
-                        <div
-                            className="kx-row"
-                            style={{ transform: "translateX(calc((var(--cw) + var(--gap)) * " + -slide + "))" }}
-                        >
-                            {CARDS.map((c) => (
-                                <Link key={c.title} className="kx-card" to={loginPath}>
-                                    <small>{c.tag}</small>
-                                    <i>
-                                        <Icon name={c.icon} />
-                                    </i>
-                                    <h3>{c.title}</h3>
-                                    <p>{c.text}</p>
-                                </Link>
-                            ))}
+                    <div
+                        className="kx-cards"
+                        onTouchStart={handleTouchStart}
+                        onTouchEnd={handleTouchEnd}
+                    >
+                        <div className="kx-cards-drift">
+                            <div
+                                className="kx-row"
+                                style={{ transform: "translateX(calc((var(--cw) + var(--gap)) * " + -slide + "))" }}
+                            >
+                                {CARDS.map((c) => (
+                                    <Link key={c.title} className="kx-card" to={loginPath}>
+                                        <small>{c.tag}</small>
+                                        <i>
+                                            <Icon name={c.icon} />
+                                        </i>
+                                        <h3>{c.title}</h3>
+                                        <p>{c.text}</p>
+                                    </Link>
+                                ))}
+                            </div>
                         </div>
                         <div className="kx-arrows">
                             <button
