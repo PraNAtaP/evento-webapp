@@ -10,7 +10,6 @@ export const seg = (p, a, b) => clamp((p - a) / (b - a));
 export const smooth = (t) => t * t * (3 - 2 * t);
 export const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 export const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const mix = (a, b, t) => a + (b - a) * t;
 
 /** Progres scroll (0..1 dari stage yang di-pin) untuk tiap titik navigasi */
 export const STOPS = { intro: 0, bridge: 0.27, town: 0.55, work: 0.84 };
@@ -30,48 +29,48 @@ export function frame(p, archScale = 2.2, reduced = false) {
     const copyIn = easeOut(seg(p, 0.435, 0.49));
     const copyOut = seg(p, 0.61, 0.665);
     const cardsIn = easeOut(seg(p, 0.745, 0.805));
-    const cardsOut = seg(p, 0.935, 0.975);
+    const cardsOut = seg(p, 0.955, 0.992);
     const z = reduced ? 0 : 1;
     const s1 =
-        1.05 +
-        z * (0.05 * creep + (archScale - 1.1) * push + archScale * 0.22 * drift + archScale * 1.4 * through);
+        1 +
+        z * (0.04 * creep + (archScale - 1.04) * push + archScale * 0.2 * drift + archScale * 0.35 * through);
     return {
         titleO: 1 - out1,
-        titleB: z * 14 * out1,
-        titleY: z * -60 * out1,
+        titleB: 0,
+        titleY: z * -52 * out1,
         heroO: 1 - smooth(seg(p, 0.07, 0.125)),
-        heroB: z * 10 * seg(p, 0.07, 0.125),
-        heroY: z * 26 * seg(p, 0.07, 0.125),
+        heroB: 0,
+        heroY: z * 24 * seg(p, 0.07, 0.125),
         s1Scale: s1,
-        s1Y: 3.6 * (1 - push) + z * (-7 * drift - 4 * through),
-        bgBlur: z * mix(0, 13, smooth(seg(p, 0.14, 0.2))),
-        wash: 0.7 * smooth(seg(p, 0.15, 0.2)),
+        s1Y: z * (-6 * drift - 3 * through),
+        bgBlur: 0,
+        wash: 0.45 * smooth(seg(p, 0.15, 0.2)),
         s1O: 1 - smooth(seg(p, 0.354, 0.378)),
         archO: archIn * (1 - archOut),
-        archB: z * (12 * (1 - archIn) + 10 * archOut),
+        archB: 0,
         archY: z * (24 * (1 - archIn) - 30 * archOut),
         s2O: townIn,
-        s2B: z * 16 * (1 - townIn),
-        s2Scale: 1 + z * (0.12 * (1 - townIn) + 0.03 * (1 - smooth(seg(p, 0.4, 1)))),
+        s2B: 0,
+        s2Scale: 1 + z * (0.04 * (1 - townIn) + 0.02 * (1 - smooth(seg(p, 0.4, 1)))),
         scrim: copyIn * (1 - copyOut),
         townO: copyIn * (1 - copyOut),
-        townB: z * (10 * (1 - copyIn) + 10 * copyOut),
+        townB: 0,
         townY: z * (18 * (1 - copyIn) - 16 * copyOut),
         cardsO: cardsIn * (1 - cardsOut),
-        cardsB: z * (16 * (1 - cardsIn) + 16 * cardsOut),
+        cardsB: 0,
         cardsX: z * (26 * (1 - cardsIn) - 30 * smooth(seg(p, 0.77, 0.95))),
         section: p < 0.17 ? 0 : p < 0.39 ? 1 : p < 0.7 ? 2 : 3,
     };
 }
 
 /**
- * Menghitung skala zoom sesuai lebar bukaan lengkungan (ARCH_SPAN_PX = 630 dari 1536 px).
+ * Menghitung skala zoom sesuai lebar bukaan lengkungan (ARCH_SPAN_PX = 504 dari 1536 px).
  * Pada layar tegak (portrait) dipastikan nilai zoom cukup agar lengkungan tetap melewati
  * batas atas maupun samping layar dengan mulus saat kamera melintas.
  */
 export function archScaleFor(w, h) {
     const k = Math.max(w / 1536, h / 1024);
-    const minPortraitScale = h > w ? 2.05 : 1.85;
+    const minPortraitScale = h > w ? 2.55 : 2.15;
     return Math.max(minPortraitScale, (1.08 * w) / (ARCH_SPAN_PX * k));
 }
 // #endregion
@@ -122,7 +121,7 @@ const NAV = [
     ["Fitur", "work"],
 ];
 
-function Icon({ name }) {
+const Icon = React.memo(function Icon({ name }) {
     const p = {
         spark: <path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5 19 19M19 5l-3.5 3.5M8.5 15.5 5 19" />,
         chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
@@ -162,7 +161,7 @@ function Icon({ name }) {
             {p[name]}
         </svg>
     );
-}
+});
 
 export default function KeystoneCrossingTemplate({
     height = "100svh",
@@ -174,6 +173,8 @@ export default function KeystoneCrossingTemplate({
     const track = React.useRef(null);
     const pin = React.useRef(null);
     const navRef = React.useRef(null);
+    const linksRef = React.useRef(null);
+    const sectionRef = React.useRef(0);
     const touchStartX = React.useRef(null);
     const [section, setSection] = React.useState(0);
     const [slide, setSlide] = React.useState(0);
@@ -224,7 +225,6 @@ export default function KeystoneCrossingTemplate({
         const q = (s) => root.querySelector(s);
         const el = {
             s1: q(".kx-s1"),
-            bg: q(".kx-bg"),
             wash: q(".kx-wash"),
             title: q(".kx-title"),
             hero: q(".kx-hero"),
@@ -241,80 +241,95 @@ export default function KeystoneCrossingTemplate({
         let cur = -1;
         let raf = 0;
         let lastTs = 0;
-        const blur = (b) => (b > 0.05 ? "blur(" + b.toFixed(2) + "px)" : "none");
-        const target = () => {
-            const r = t.getBoundingClientRect();
-            const run = r.height - root.clientHeight;
-            return run > 0 ? clamp(-r.top / run) : 0;
+        let saveTimer = 0;
+        const prevVis = { title: null, hero: null, hint: null, arch: null, town: null, cards: null };
+        const metrics = {
+            top: 0,
+            run: 1,
+            archScale: 2.2,
+            mobileView: false,
         };
+
+        const measure = () => {
+            const rect = t.getBoundingClientRect();
+            const w = root.clientWidth;
+            const h = root.clientHeight;
+            metrics.top = window.scrollY + rect.top;
+            metrics.run = Math.max(0, rect.height - h);
+            metrics.archScale = archScaleFor(w, h);
+            metrics.mobileView = w <= 767;
+        };
+
+        const setLayerVis = (node, key, visible) => {
+            if (prevVis[key] === visible) return;
+            prevVis[key] = visible;
+            node.style.visibility = visible ? "visible" : "hidden";
+            node.style.pointerEvents = visible ? "" : "none";
+        };
+
+        const target = () => (metrics.run > 0 ? clamp((window.scrollY - metrics.top) / metrics.run) : 0);
+
         const paint = (p) => {
-            const f = frame(p, archScaleFor(root.clientWidth, root.clientHeight), mq.matches);
-            const mobileView = root.clientWidth <= 767;
-            // Di HP kartu sudah mengisi lebar layar sehingga tidak digeser keluar oleh drift scroll
-            const cardsDriftX = mobileView ? 0 : f.cardsX;
+            const f = frame(p, metrics.archScale, mq.matches);
+            const cardsDriftX = metrics.mobileView ? 0 : f.cardsX;
+
             el.s1.style.transform =
-                "translate3d(0," + f.s1Y.toFixed(3) + "%,0) scale(" + f.s1Scale.toFixed(4) + ")";
+                "translate3d(0," + f.s1Y.toFixed(3) + "%,0) scale3d(" + f.s1Scale.toFixed(4) + "," + f.s1Scale.toFixed(4) + ",1)";
             el.s1.style.opacity = f.s1O.toFixed(3);
-            el.s1.style.visibility = f.s1O < 0.002 ? "hidden" : "visible";
-            el.bg.style.filter = blur(f.bgBlur);
             el.wash.style.opacity = f.wash.toFixed(3);
-            el.title.style.cssText =
-                "opacity:" +
-                f.titleO.toFixed(3) +
-                ";filter:" +
-                blur(f.titleB) +
-                ";transform:translate3d(0," +
-                f.titleY.toFixed(1) +
-                "px,0);visibility:" +
-                (f.titleO < 0.01 ? "hidden" : "visible");
+
+            el.title.style.opacity = f.titleO.toFixed(3);
+            el.title.style.transform = "translate3d(0," + f.titleY.toFixed(1) + "px,0)";
+            setLayerVis(el.title, "title", f.titleO >= 0.01);
+
             el.hero.style.opacity = f.heroO.toFixed(3);
-            el.hero.style.filter = blur(f.heroB);
             el.hero.style.transform = "translate3d(-50%," + f.heroY.toFixed(1) + "px,0)";
-            el.hero.style.visibility = f.heroO < 0.01 ? "hidden" : "visible";
+            setLayerVis(el.hero, "hero", f.heroO >= 0.01);
+
             const hintO = 1 - seg(p, 0, 0.04);
             el.hint.style.opacity = hintO.toFixed(3);
-            el.hint.style.visibility = hintO < 0.01 ? "hidden" : "visible";
-            el.arch.style.cssText =
-                "opacity:" +
-                f.archO.toFixed(3) +
-                ";filter:" +
-                blur(f.archB) +
-                ";transform:translate3d(-50%," +
-                f.archY.toFixed(1) +
-                "px,0);visibility:" +
-                (f.archO < 0.01 ? "hidden" : "visible");
+            setLayerVis(el.hint, "hint", hintO >= 0.01);
+
+            el.arch.style.opacity = f.archO.toFixed(3);
+            el.arch.style.transform = "translate3d(-50%," + f.archY.toFixed(1) + "px,0)";
+            setLayerVis(el.arch, "arch", f.archO >= 0.01);
+
             el.s2.style.opacity = f.s2O.toFixed(3);
-            el.s2.style.filter = blur(f.s2B);
-            el.s2.style.transform = "scale(" + f.s2Scale.toFixed(4) + ")";
-            el.s2.style.visibility = f.s2O < 0.002 ? "hidden" : "visible";
+            el.s2.style.transform = "scale3d(" + f.s2Scale.toFixed(4) + "," + f.s2Scale.toFixed(4) + ",1)";
             el.scrim.style.opacity = f.scrim.toFixed(3);
-            el.town.style.cssText =
-                "opacity:" +
-                f.townO.toFixed(3) +
-                ";filter:" +
-                blur(f.townB) +
-                ";transform:translate3d(-50%," +
-                f.townY.toFixed(1) +
-                "px,0);visibility:" +
-                (f.townO < 0.01 ? "hidden" : "visible");
-            el.cards.style.cssText =
-                "opacity:" +
-                f.cardsO.toFixed(3) +
-                ";filter:" +
-                blur(f.cardsB) +
-                ";visibility:" +
-                (f.cardsO < 0.01 ? "hidden" : "visible");
+
+            el.town.style.opacity = f.townO.toFixed(3);
+            el.town.style.transform = "translate3d(-50%," + f.townY.toFixed(1) + "px,0)";
+            setLayerVis(el.town, "town", f.townO >= 0.01);
+
+            el.cards.style.opacity = f.cardsO.toFixed(3);
+            setLayerVis(el.cards, "cards", f.cardsO >= 0.01);
             el.cardsDrift.style.transform = "translate3d(" + cardsDriftX.toFixed(2) + "vw,0,0)";
-            if (f.section !== shown) setSection((shown = f.section));
+
+            if (f.section !== shown) {
+                shown = f.section;
+                sectionRef.current = shown;
+                const navLinks = linksRef.current?.children;
+                if (navLinks) {
+                    for (let i = 0; i < navLinks.length; i++) {
+                        navLinks[i].classList.toggle("on", i === shown);
+                    }
+                }
+            }
         };
+
         const tick = (ts) => {
             raf = 0;
             const goal = target();
             const dt = lastTs > 0 ? Math.min(0.1, Math.max(0.001, (ts - lastTs) / 1000)) : 1 / 60;
             lastTs = ts;
-            const alpha = 1 - Math.exp(-10 * dt);
+            const delta = Math.abs(goal - cur);
+            const rate = delta > 0.14 ? 30 : 18;
+            const alpha = 1 - Math.exp(-rate * dt);
             cur = cur < 0 || mq.matches ? goal : cur + (goal - cur) * alpha;
-            if (Math.abs(goal - cur) < 0.0004) cur = goal;
+            if (Math.abs(goal - cur) < 0.001 || (goal === 0 && cur < 0.004)) {
+                cur = goal;
+            }
             paint(cur);
             if (cur !== goal) {
                 raf = requestAnimationFrame(tick);
@@ -322,18 +337,22 @@ export default function KeystoneCrossingTemplate({
                 lastTs = 0;
             }
         };
+
         const kick = () => {
             if (!raf) raf = requestAnimationFrame(tick);
         };
+
         const syncImmediate = () => {
             if (raf) {
                 cancelAnimationFrame(raf);
                 raf = 0;
             }
             lastTs = 0;
+            measure();
             cur = target();
             paint(cur);
         };
+
         const navEntry = performance.getEntriesByType("navigation")?.[0];
         if (navEntry && navEntry.type === "reload") {
             const savedY = Number(sessionStorage.getItem("evento_landing_scroll"));
@@ -341,23 +360,47 @@ export default function KeystoneCrossingTemplate({
                 window.scrollTo({ top: savedY, behavior: "instant" });
             }
         }
-        const saveScroll = () => {
+
+        const flushScrollStorage = () => {
+            if (saveTimer) {
+                clearTimeout(saveTimer);
+                saveTimer = 0;
+            }
             sessionStorage.setItem("evento_landing_scroll", String(Math.round(window.scrollY)));
         };
+
         const onScroll = () => {
-            saveScroll();
+            kick();
+            if (saveTimer) clearTimeout(saveTimer);
+            saveTimer = setTimeout(flushScrollStorage, 180);
+        };
+
+        const onResize = () => {
+            measure();
             kick();
         };
+
+        let ro = null;
+        if (typeof ResizeObserver !== "undefined") {
+            ro = new ResizeObserver(onResize);
+            ro.observe(t);
+            ro.observe(root);
+        }
+
         syncImmediate();
         window.addEventListener("scroll", onScroll, { passive: true });
-        window.addEventListener("resize", kick);
+        window.addEventListener("resize", onResize, { passive: true });
         window.addEventListener("pageshow", syncImmediate);
+        window.addEventListener("pagehide", flushScrollStorage);
         mq.addEventListener("change", kick);
         return () => {
             cancelAnimationFrame(raf);
+            if (saveTimer) clearTimeout(saveTimer);
+            if (ro) ro.disconnect();
             window.removeEventListener("scroll", onScroll);
-            window.removeEventListener("resize", kick);
+            window.removeEventListener("resize", onResize);
             window.removeEventListener("pageshow", syncImmediate);
+            window.removeEventListener("pagehide", flushScrollStorage);
             mq.removeEventListener("change", kick);
         };
     }, []);
@@ -370,8 +413,9 @@ export default function KeystoneCrossingTemplate({
         if (!t || !root) return;
         const r = t.getBoundingClientRect();
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const offset = stop === "intro" ? 0 : 2;
         window.scrollTo({
-            top: window.scrollY + r.top + STOPS[stop] * (r.height - root.clientHeight) + 2,
+            top: Math.max(0, window.scrollY + r.top + STOPS[stop] * (r.height - root.clientHeight) + offset),
             behavior: reduce ? "auto" : "smooth",
         });
     };
@@ -410,9 +454,9 @@ export default function KeystoneCrossingTemplate({
                         <a className="kx-brand" href="#" onClick={go("intro")} aria-label="Evento - Beranda">
                             <img src="/logo.png" alt="Evento" className="kx-brand-logo" />
                         </a>
-                        <div className="kx-links">
+                        <div ref={linksRef} className="kx-links">
                             {NAV.map(([label, stop], i) => (
-                                <a key={stop} href={"#" + stop} className={section === i ? "on" : ""} onClick={go(stop)}>
+                                <a key={stop} href={"#" + stop} className={sectionRef.current === i ? "on" : ""} onClick={go(stop)}>
                                     {label}
                                 </a>
                             ))}
@@ -424,7 +468,10 @@ export default function KeystoneCrossingTemplate({
                                 aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
                                 aria-expanded={menuOpen}
                                 aria-controls="kx-mobile-nav-menu"
-                                onClick={() => setMenuOpen((o) => !o)}
+                                onClick={() => {
+                                    setSection(sectionRef.current);
+                                    setMenuOpen((o) => !o);
+                                }}
                             >
                                 <Icon name={menuOpen ? "close" : "menu"} />
                             </button>
@@ -588,7 +635,7 @@ export default function KeystoneCrossingTemplate({
                     </div>
                 </div>
                 <div className="kx-photo">
-                    <EventVenueSvg />
+                    <EventVenueSvg banner />
                     <span>Dari perencanaan awal hingga hari pelaksanaan.</span>
                 </div>
                 <div className="kx-foot">
