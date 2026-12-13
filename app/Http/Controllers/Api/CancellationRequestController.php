@@ -117,7 +117,7 @@ class CancellationRequestController extends Controller
 
         AdminNotificationService::notifyAdmins(
             title: 'Pengajuan Pembatalan Acara',
-            message: "Klien {$request->user()->name} mengajukan pembatalan untuk acara '{$event->title}'.",
+            message: "Klien {$request->user()->name} mengajukan pembatalan untuk acara '{$event->event_name}'.",
             category: 'cancellation',
             actionUrl: '/admin/orders',
             metadata: ['event_id' => $event->id, 'reason' => $validated['reason']]

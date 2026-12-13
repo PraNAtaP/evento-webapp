@@ -30,7 +30,7 @@ class VendorPayoutMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "💰 Pencairan Honorarium Acara '{$this->event->title}' Berhasil - EVENTO",
+            subject: "💰 Pencairan Honorarium Acara '{$this->event->event_name}' Berhasil - EVENTO",
         );
     }
 

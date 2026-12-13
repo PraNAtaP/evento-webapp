@@ -40,14 +40,14 @@
                                 Halo <strong>{{ $vendor->business_name }}</strong>,
                             </p>
                             <p style="font-size: 13px; line-height: 1.6; color: #556056;">
-                                Anda mendapatkan tawaran penugasan baru dari tim Event Organizer untuk acara <strong>{{ $event->title }}</strong>. Berikut rincian pekerjaannya:
+                                Anda mendapatkan tawaran penugasan baru dari tim Event Organizer untuk acara <strong>{{ $event->event_name }}</strong>. Berikut rincian pekerjaannya:
                             </p>
 
                             <!-- Job Offer Info -->
                             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #FAF6F0; border: 1px solid #E8E2D7; border-radius: 14px; margin: 20px 0; padding: 18px;">
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075; width: 40%;">Nama Acara:</td>
-                                    <td style="padding: 6px 0; font-size: 13px; font-weight: 700; color: #2F3931;">{{ $event->title }}</td>
+                                    <td style="padding: 6px 0; font-size: 13px; font-weight: 700; color: #2F3931;">{{ $event->event_name }}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075;">Tanggal Pelaksanaan:</td>

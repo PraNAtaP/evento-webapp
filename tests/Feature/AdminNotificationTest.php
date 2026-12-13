@@ -312,12 +312,18 @@ class AdminNotificationTest extends TestCase
             ])
             ->assertOk();
 
-        Mail::assertSent(InvoiceIssuedMail::class, function (InvoiceIssuedMail $mail) use ($client) {
+        Mail::assertSent(InvoiceIssuedMail::class, function (InvoiceIssuedMail $mail) use ($client, $event) {
+            $mail->assertHasSubject("📄 Tagihan Uang Muka (DP) Acara '{$event->event_name}' Diterbitkan - EVENTO");
+            $mail->assertSeeInHtml($event->event_name);
+
             return $mail->hasTo($client->email);
         });
 
-        $this->assertDatabaseHas('notifications', [
-            'notifiable_id' => $eo->id,
-        ]);
+        $this->actingAs($eo, 'sanctum')
+            ->getJson('/api/admin/notifications')
+            ->assertOk()
+            ->assertJsonFragment([
+                'message' => "Klien {$client->name} telah menyetujui penawaran acara '{$event->event_name}'. Menunggu pembayaran DP.",
+            ]);
     }
 }

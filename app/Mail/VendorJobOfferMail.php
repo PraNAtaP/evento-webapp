@@ -30,7 +30,7 @@ class VendorJobOfferMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "💼 Tawaran Pekerjaan Acara Baru: '{$this->event->title}' - EVENTO",
+            subject: "💼 Tawaran Pekerjaan Acara Baru: '{$this->event->event_name}' - EVENTO",
         );
     }
 
