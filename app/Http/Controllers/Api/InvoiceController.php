@@ -52,8 +52,11 @@ class InvoiceController extends Controller
     {
         $user = $request->user();
 
-        // Autorisasi: Hanya klien pemilik atau EO yang dapat melihat
-        if ($user->role === 'client' && $payment->event->client_id !== $user->id) {
+        // Autorisasi: Hanya klien pemilik dan EO yang dapat melihat invoice
+        if (
+            ! in_array($user->role, ['client', 'eo'], true) ||
+            ($user->role === 'client' && $payment->event->client_id !== $user->id)
+        ) {
             return response()->json([
                 'message' => 'Anda tidak memiliki hak akses untuk melihat invoice ini.',
             ], 403);
@@ -286,7 +289,7 @@ class InvoiceController extends Controller
         ], [
             'bank_name.required' => 'Nama bank wajib diisi (misal: BCA, Mandiri, BRI).',
             'bank_account_number.required' => 'Nomor rekening bank wajib diisi.',
-            'bank_account_holder.required' => 'Nama pemilik rekening wajib diisi.',
+            'bank_account_holder.required' => 'Nama pemilik rekening bank wajib diisi.',
         ]);
 
         $vendor->update($validated);
