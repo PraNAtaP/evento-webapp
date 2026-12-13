@@ -40,7 +40,7 @@
                                 Halo <strong>{{ $event->client->name ?? 'Pelanggan Setia' }}</strong>,
                             </p>
                             <p style="font-size: 13px; line-height: 1.6; color: #556056;">
-                                Terima kasih telah menyetujui penawaran untuk acara <strong>{{ $event->title }}</strong>. Tagihan Uang Muka (Down Payment) telah resmi diterbitkan oleh sistem:
+                                Terima kasih telah menyetujui penawaran untuk acara <strong>{{ $event->event_name }}</strong>. Tagihan Uang Muka (Down Payment) telah resmi diterbitkan oleh sistem:
                             </p>
 
                             <!-- Invoice Card Info -->

@@ -93,10 +93,12 @@ class AdminEventOrderController extends Controller
         }
 
         $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'max:500'],
+        ], [
+            'reason.required' => 'Alasan penolakan wajib diisi.',
         ]);
 
-        $reason = $validated['reason'] ?? 'Pesanan ditolak oleh Event Organizer.';
+        $reason = $validated['reason'];
 
         $event->update([
             'kanban_status' => 'rejected',

@@ -101,7 +101,7 @@ class VendorJobController extends Controller
         $statusText = $validated['status'] === 'accepted' ? 'menerima' : 'menolak';
         AdminNotificationService::notifyAdmins(
             title: 'Respon Tawaran Pekerjaan Vendor',
-            message: "Vendor {$vendor->business_name} telah {$statusText} tawaran pekerjaan untuk acara '{$assignment->event->title}'.",
+            message: "Vendor {$vendor->business_name} telah {$statusText} tawaran pekerjaan untuk acara '{$assignment->event->event_name}'.",
             category: 'vendor',
             actionUrl: '/admin/kanban',
             metadata: ['assignment_id' => $assignment->id, 'event_id' => $assignment->event_id, 'status' => $validated['status']]

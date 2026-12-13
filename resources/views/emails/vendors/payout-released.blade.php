@@ -40,7 +40,7 @@
                                 Halo <strong>{{ $vendor->business_name }}</strong>,
                             </p>
                             <p style="font-size: 13px; line-height: 1.6; color: #556056;">
-                                Pencairan honorarium untuk pekerjaan Anda pada acara <strong>{{ $event->title }}</strong> telah berhasil diproses. Rincian voucher pembayaran:
+                                Pencairan honorarium untuk pekerjaan Anda pada acara <strong>{{ $event->event_name }}</strong> telah berhasil diproses. Rincian voucher pembayaran:
                             </p>
 
                             <!-- Payout Info Card -->
@@ -51,7 +51,7 @@
                                 </tr>
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075;">Nama Acara:</td>
-                                    <td style="padding: 6px 0; font-size: 13px; font-weight: 600; color: #2F3931;">{{ $event->title }}</td>
+                                    <td style="padding: 6px 0; font-size: 13px; font-weight: 600; color: #2F3931;">{{ $event->event_name }}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075;">Paket Jasa:</td>
