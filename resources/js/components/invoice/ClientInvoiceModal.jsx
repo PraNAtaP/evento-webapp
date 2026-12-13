@@ -150,6 +150,11 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
                                                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
                                                 LUNAS
                                             </span>
+                                        ) : invoiceData.payment.status === "pending_verification" ? (
+                                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-950 border border-blue-300">
+                                                <Clock className="w-3.5 h-3.5 text-blue-700" />
+                                                MENUNGGU VERIFIKASI EO
+                                            </span>
                                         ) : (
                                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300">
                                                 <Clock className="w-3.5 h-3.5 text-amber-700" />
