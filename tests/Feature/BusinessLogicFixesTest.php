@@ -442,6 +442,24 @@ class BusinessLogicFixesTest extends TestCase
         ]);
     }
 
+    public function test_eo_cannot_reject_order_without_a_reason(): void
+    {
+        Mail::fake();
+
+        $event = Event::factory()->for($this->client, 'client')->create([
+            'kanban_status' => 'request',
+        ]);
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->patchJson("/api/admin/orders/{$event->id}/reject", ['reason' => '   '])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reason');
+
+        $this->assertSame('request', $event->refresh()->kanban_status);
+        $this->assertNull($event->rejection_reason);
+        Mail::assertNothingQueued();
+    }
+
     /**
      * BUG-LOGIC-012: Penolakan pesanan masuk oleh EO men-dispatch email notifikasi ke klien.
      */

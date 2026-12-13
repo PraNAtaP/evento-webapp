@@ -146,9 +146,14 @@ export default function EventOrdersPage() {
     const handleConfirmReject = (e) => {
         e.preventDefault();
         if (!rejectModalData) return;
+        const reason = rejectionReason.trim();
+        if (!reason) {
+            showToast("Alasan penolakan wajib diisi.", "error");
+            return;
+        }
         rejectMutation.mutate({
             eventId: rejectModalData.id,
-            reason: rejectionReason,
+            reason,
         });
     };
 
@@ -604,10 +609,12 @@ export default function EventOrdersPage() {
 
                             <div>
                                 <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
-                                    Alasan Penolakan (Opsional)
+                                    Alasan Penolakan (Wajib)
                                 </label>
                                 <textarea
                                     rows="3"
+                                    required
+                                    maxLength={500}
                                     value={rejectionReason}
                                     onChange={(e) => setRejectionReason(e.target.value)}
                                     placeholder="Contoh: Tanggal bertabrakan dengan maintenance vendor internal, atau kapasitas sudah penuh..."
