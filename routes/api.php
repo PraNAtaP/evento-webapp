@@ -296,5 +296,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/payments/{payment}/invoice', [InvoiceController::class, 'clientInvoice'])
         ->name('api.payments.invoice');
     Route::get('/vendor-assignments/{assignment}/invoice', [InvoiceController::class, 'vendorInvoice'])
+        ->middleware('role:vendor,eo')
         ->name('api.vendor-assignments.invoice');
 });

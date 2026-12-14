@@ -138,7 +138,10 @@ class InvoiceController extends Controller
         $user = $request->user();
 
         // Autorisasi: Hanya vendor pemilik atau EO yang dapat melihat
-        if ($user->role === 'vendor' && $assignment->vendor->user_id !== $user->id) {
+        if (
+            ! in_array($user->role, ['vendor', 'eo'], true) ||
+            ($user->role === 'vendor' && $assignment->vendor->user_id !== $user->id)
+        ) {
             return response()->json([
                 'message' => 'Anda tidak memiliki hak akses untuk melihat invoice pekerjaan ini.',
             ], 403);
