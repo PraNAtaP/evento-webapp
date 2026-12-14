@@ -192,6 +192,31 @@ class InvoiceAndPayoutTest extends TestCase
     }
 
     /**
+     * Test klien (baik pemilik acara maupun klien lain) dilarang melihat invoice / voucher honor vendor (403).
+     */
+    public function test_client_cannot_view_vendor_invoice_or_payout_voucher(): void
+    {
+        $this->actingAs($this->clientUser, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
+            ->assertForbidden();
+
+        $this->actingAs($this->otherClientUser, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
+            ->assertForbidden();
+    }
+
+    /**
+     * Test EO tetap dapat melihat dokumen invoice & voucher honor vendor.
+     */
+    public function test_eo_can_view_any_vendor_invoice_and_payout(): void
+    {
+        $this->actingAs($this->eoUser, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.vendor.business_name', 'Foto Kreatif Jaya');
+    }
+
+    /**
      * Test EO dapat mencairkan honor vendor, mengunggah bukti transfer, dan menghasilkan voucher kas keluar.
      */
     public function test_eo_can_disburse_vendor_payout(): void
