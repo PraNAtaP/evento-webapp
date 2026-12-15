@@ -170,8 +170,19 @@ export default function InspectorVendorSection({ event, onChanged, onPickerToggl
     const [confirmId, setConfirmId] = useState(null);
     const [removingId, setRemovingId] = useState(null);
     const [rowErrors, setRowErrors] = useState({});
+    const [eoFeeInput, setEoFeeInput] = useState(
+        Number(event.eo_fee) > 0 ? String(Math.round(Number(event.eo_fee))) : ""
+    );
+    const [savingEoFee, setSavingEoFee] = useState(false);
+    const [eoFeeError, setEoFeeError] = useState("");
+    const [eoFeeMessage, setEoFeeMessage] = useState("");
     const addButtonRef = useRef(null);
     const wasPickerOpen = useRef(false);
+
+    useEffect(() => {
+        setEoFeeInput(Number(event.eo_fee) > 0 ? String(Math.round(Number(event.eo_fee))) : "");
+        setEoFeeError("");
+    }, [event.id, event.eo_fee]);
 
     const handleOpenPicker = () => {
         onPickerToggle?.(true);
@@ -245,6 +256,44 @@ export default function InspectorVendorSection({ event, onChanged, onPickerToggl
         await onChanged?.();
     };
 
+    const handleSaveEoFee = async (e) => {
+        e.preventDefault();
+        if (savingEoFee) return;
+
+        const parsedFee = Number(String(eoFeeInput).trim());
+        if (!Number.isFinite(parsedFee) || parsedFee <= 0) {
+            setEoFeeError("Biaya jasa EO harus lebih dari Rp 0.");
+            setEoFeeMessage("");
+            return;
+        }
+
+        setSavingEoFee(true);
+        setEoFeeError("");
+        setEoFeeMessage("");
+
+        try {
+            await api.patch(`/events/${event.id}/eo-fee`, { eo_fee: parsedFee });
+            await onChanged?.();
+            setEoFeeMessage("Biaya jasa EO tersimpan.");
+        } catch (err) {
+            const msg =
+                err.response?.data?.errors?.eo_fee?.[0] ||
+                err.response?.data?.errors?.event?.[0] ||
+                err.response?.data?.message ||
+                "Gagal menyimpan biaya jasa EO.";
+            setEoFeeError(msg);
+        } finally {
+            setSavingEoFee(false);
+        }
+    };
+
+    const currentEoFee = Number(event.eo_fee || 0);
+    const parsedDraftEoFee = Number(String(eoFeeInput).trim());
+    const effectiveDisplayEoFee = canManage && Number.isFinite(parsedDraftEoFee) && parsedDraftEoFee > 0
+        ? parsedDraftEoFee
+        : currentEoFee;
+    const totalQuotationDisplay = Number(event.vendors_total || 0) + currentEoFee;
+
     return (
         <section className="py-4 border-b border-[#E8E2D7] last:border-b-0" aria-labelledby="inspector-vendor-title">
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -317,14 +366,75 @@ export default function InspectorVendorSection({ event, onChanged, onPickerToggl
                 </ul>
             )}
 
-            <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-[#E8E2D7] pt-3">
-                <div>
-                    <span className="text-xs text-[#738075]">Total</span>
-                    {hasRejected && (
-                        <span className="ml-1 text-[10px] text-[#738075]">(tanpa vendor yang menolak)</span>
+            {canManage && (
+                <form onSubmit={handleSaveEoFee} className="mt-3 rounded-xl border border-[#E8E2D7] bg-[#FAF6F0]/70 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                        <label htmlFor={`eo-fee-input-${event.id}`} className="text-xs font-bold text-[#2F3931]">
+                            Biaya Jasa EO (Per Acara)
+                        </label>
+                        <span className="text-[11px] text-[#738075]">Wajib &gt; Rp 0</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <input
+                            id={`eo-fee-input-${event.id}`}
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            step="any"
+                            placeholder="Contoh: 5000000"
+                            value={eoFeeInput}
+                            onChange={(e) => {
+                                setEoFeeInput(e.target.value);
+                                setEoFeeError("");
+                                setEoFeeMessage("");
+                            }}
+                            disabled={savingEoFee}
+                            className="flex-1 px-3 py-1.5 text-sm bg-white border border-[#E8E2D7] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#657166]/20 focus:border-[#657166]"
+                        />
+                        <button
+                            type="submit"
+                            disabled={savingEoFee}
+                            className="px-3.5 py-1.5 bg-[#2F3931] hover:bg-[#1f2620] text-white font-semibold text-xs rounded-xl shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                            {savingEoFee ? "Menyimpan..." : "Simpan"}
+                        </button>
+                    </div>
+                    {Number.isFinite(parsedDraftEoFee) && parsedDraftEoFee > 0 && parsedDraftEoFee !== currentEoFee && (
+                        <p className="text-[11px] text-amber-700">
+                            Klik Simpan untuk memperbarui Biaya Jasa EO ({formatRupiah(effectiveDisplayEoFee)}).
+                        </p>
                     )}
+                    {eoFeeError && (
+                        <p role="alert" className="text-xs text-rose-600 font-medium">
+                            {eoFeeError}
+                        </p>
+                    )}
+                    {eoFeeMessage && !eoFeeError && (
+                        <p className="text-[11px] text-emerald-700 font-semibold">{eoFeeMessage}</p>
+                    )}
+                </form>
+            )}
+
+            <div className="mt-3 space-y-1.5 border-t border-[#E8E2D7] pt-3">
+                <div className="flex items-baseline justify-between gap-2">
+                    <div>
+                        <span className="text-xs text-[#738075]">Subtotal Vendor</span>
+                        {hasRejected && (
+                            <span className="ml-1 text-[10px] text-[#738075]">(tanpa vendor yang menolak)</span>
+                        )}
+                    </div>
+                    <span className="text-xs font-semibold text-[#2F3931]">{formatRupiah(event.vendors_total)}</span>
                 </div>
-                <span className="text-sm font-bold text-[#2F3931]">{formatRupiah(event.vendors_total)}</span>
+                <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-[#738075]">Biaya Jasa EO</span>
+                    <span className={`text-xs font-semibold ${currentEoFee > 0 ? "text-[#2F3931]" : "text-amber-700"}`}>
+                        {currentEoFee > 0 ? formatRupiah(currentEoFee) : "Belum diatur"}
+                    </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-dashed border-[#E8E2D7]">
+                    <span className="text-xs font-bold text-[#2F3931]">Total Nilai Penawaran</span>
+                    <span className="text-sm font-extrabold text-[#2F3931]">{formatRupiah(totalQuotationDisplay)}</span>
+                </div>
             </div>
 
             {canManage && (

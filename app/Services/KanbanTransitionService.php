@@ -23,7 +23,7 @@ class KanbanTransitionService
     /**
      * Mengeksekusi transisi status kanban event dengan validasi aturan bisnis ketat.
      *
-     * @param  array{dp_percentage?: float|int, revision_note?: string}  $options
+     * @param  array{dp_percentage?: float|int, eo_fee?: float|int, revision_note?: string}  $options
      *
      * @throws ValidationException
      */
@@ -99,7 +99,7 @@ class KanbanTransitionService
     /**
      * drafting_quotation -> client_review: Penawaran dikirim ke klien.
      *
-     * @param  array{dp_percentage?: float|int}  $options
+     * @param  array{dp_percentage?: float|int, eo_fee?: float|int}  $options
      */
     protected function handleDraftingToClientReview(Event $event, array $options): void
     {
@@ -112,6 +112,17 @@ class KanbanTransitionService
                 ]);
             }
             $event->dp_percentage = $dpPercent;
+        }
+
+        // Validasi dan simpan Biaya Jasa EO opsional bila dikirim bersama payload
+        if (isset($options['eo_fee'])) {
+            $eoFeeInput = (float) $options['eo_fee'];
+            if ($eoFeeInput <= 0) {
+                throw ValidationException::withMessages([
+                    'eo_fee' => ['Biaya jasa EO harus lebih dari Rp 0.'],
+                ]);
+            }
+            $event->eo_fee = $eoFeeInput;
         }
 
         $assignments = $event->vendorAssignments;
@@ -127,6 +138,12 @@ class KanbanTransitionService
         if ($hasPending) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat mengirim penawaran. Masih ada tawaran vendor yang belum dikonfirmasi (pending).'],
+            ]);
+        }
+
+        if ((float) ($event->eo_fee ?? 0) <= 0) {
+            throw ValidationException::withMessages([
+                'eo_fee' => ['Biaya jasa EO wajib diatur lebih dari Rp 0.'],
             ]);
         }
 
@@ -159,8 +176,8 @@ class KanbanTransitionService
             ]);
         }
 
-        // Hitung total penawaran dan set agreed_price
-        $quotationTotal = (float) $activeAssignments->sum('locked_price');
+        // Hitung total penawaran (vendor aktif + Biaya Jasa EO) dan set agreed_price
+        $quotationTotal = (float) $activeAssignments->sum('locked_price') + (float) ($event->eo_fee ?? 0);
         if ($quotationTotal <= 0) {
             throw ValidationException::withMessages([
                 'target_status' => ['Total penawaran tidak valid (Rp 0).'],

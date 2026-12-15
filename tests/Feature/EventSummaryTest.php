@@ -198,4 +198,70 @@ class EventSummaryTest extends TestCase
 
         $response->assertUnauthorized();
     }
+
+    /**
+     * Memastikan markup harga vendor dan eo_fee masuk ke margin kotor EO,
+     * sementara invoice klien menampilkan eo_fee dan payout vendor mengacu pada package_price.
+     */
+    public function test_vendor_markup_and_eo_fee_flow_across_invoice_payout_and_gross_margin(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $client = User::factory()->client()->create();
+        $targetMonth = '2026-08';
+        $eventDate = Carbon::createFromFormat('Y-m-d', '2026-08-18');
+
+        $event = Event::factory()->create([
+            'client_id' => $client->id,
+            'kanban_status' => 'done',
+            'eo_fee' => 8000000,
+            'agreed_price' => 38000000, // 30jt adjusted vendor + 8jt EO fee
+            'event_date' => $eventDate->toDateString(),
+            'completed_at' => $eventDate,
+        ]);
+
+        $package = VendorPackage::factory()->create(['price' => 25000000]);
+        $assignment = EventVendorAssignment::create([
+            'event_id' => $event->id,
+            'vendor_id' => $package->vendor_id,
+            'package_id' => $package->id,
+            'package_name' => $package->package_name,
+            'package_price' => 25000000,
+            'locked_price' => 30000000, // Markup 5jt di atas harga paket
+            'eo_offer_status' => 'accepted',
+            'client_approval' => 'approved',
+        ]);
+
+        $payment = Payment::create([
+            'event_id' => $event->id,
+            'payment_type' => 'dp',
+            'nominal' => 11400000,
+            'status' => 'paid',
+            'verified_at' => $eventDate,
+        ]);
+
+        // Invoice klien menyertakan Biaya Jasa EO serta subtotal vendor
+        $this->actingAs($client, 'sanctum')
+            ->getJson("/api/payments/{$payment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.event.eo_fee', 8000000)
+            ->assertJsonPath('data.financial_summary.vendors_subtotal', 30000000)
+            ->assertJsonPath('data.financial_summary.eo_fee', 8000000)
+            ->assertJsonPath('data.financial_summary.total_contract', 38000000)
+            ->assertJsonPath('data.items.1.is_eo_fee', true)
+            ->assertJsonPath('data.items.1.price', 8000000);
+
+        // Pencairan honor vendor default memakai package_price (25jt), bukan locked_price (30jt)
+        $this->actingAs($eo, 'sanctum')
+            ->postJson("/api/admin/vendor-assignments/{$assignment->id}/payout", [])
+            ->assertOk();
+
+        $this->assertEquals(25000000, (float) $assignment->fresh()->payout_nominal);
+
+        // Margin kotor EO = 38jt - 25jt = 13jt (5jt markup vendor + 8jt Biaya EO)
+        $this->actingAs($eo, 'sanctum')
+            ->getJson("/api/admin/event-summary?month={$targetMonth}")
+            ->assertOk()
+            ->assertJsonPath('financial.recognized_revenue', 38000000)
+            ->assertJsonPath('financial.gross_margin', 13000000);
+    }
 }

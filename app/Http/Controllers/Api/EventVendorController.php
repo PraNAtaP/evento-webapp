@@ -104,9 +104,13 @@ class EventVendorController extends Controller
     ): JsonResponse {
         $validated = $request->validate([
             'dp_percentage' => ['nullable', 'numeric', 'between:10,100'],
+            'eo_fee' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
         ], [
             'dp_percentage.numeric' => 'Persentase DP harus berupa angka.',
             'dp_percentage.between' => 'Persentase DP harus bernilai antara 10% sampai 100%.',
+            'eo_fee.numeric' => 'Biaya jasa EO harus berupa angka.',
+            'eo_fee.gt' => 'Biaya jasa EO harus lebih dari Rp 0.',
+            'eo_fee.max' => 'Biaya jasa EO terlalu besar.',
         ]);
 
         $updatedEvent = DB::transaction(function () use ($event, $validated, $transitionService) {
@@ -121,7 +125,10 @@ class EventVendorController extends Controller
             return $transitionService->transition(
                 $lockedEvent,
                 'client_review',
-                ['dp_percentage' => $validated['dp_percentage'] ?? null]
+                [
+                    'dp_percentage' => $validated['dp_percentage'] ?? null,
+                    'eo_fee' => $validated['eo_fee'] ?? null,
+                ]
             );
         });
 

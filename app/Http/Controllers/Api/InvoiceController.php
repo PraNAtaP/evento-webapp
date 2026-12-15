@@ -69,9 +69,29 @@ class InvoiceController extends Controller
         ]);
 
         $event = $payment->event;
-        $totalAgreed = (float) ($event->agreed_price ?? 0);
+        $vendorsSubtotal = (float) $event->vendorAssignments->sum('locked_price');
+        $eoFee = (float) ($event->eo_fee ?? 0);
+        $totalAgreed = (float) ($event->agreed_price ?? ($vendorsSubtotal + $eoFee));
         $totalPaid = (float) $event->payments()->where('status', 'paid')->sum('nominal');
         $remainingBalance = max(0.0, $totalAgreed - $totalPaid);
+
+        $items = $event->vendorAssignments->map(fn ($assignment) => [
+            'category' => ucfirst($assignment->vendor->category ?? 'Layanan'),
+            'vendor_name' => $assignment->vendor->business_name ?? 'Mitra Vendor',
+            'package_name' => $assignment->package_name ?? 'Paket Layanan',
+            'price' => (float) $assignment->locked_price,
+            'is_eo_fee' => false,
+        ])->values()->all();
+
+        if ($eoFee > 0) {
+            $items[] = [
+                'category' => 'Jasa Event Organizer',
+                'vendor_name' => config('app.name', 'EVENTO').' Event Management',
+                'package_name' => 'Biaya Jasa Pengelolaan & Koordinasi Acara (EO)',
+                'price' => $eoFee,
+                'is_eo_fee' => true,
+            ];
+        }
 
         $data = [
             'document_type' => $payment->status === 'paid' ? 'receipt' : 'invoice',
@@ -102,6 +122,7 @@ class InvoiceController extends Controller
                 'date' => $event->event_date,
                 'venue' => $event->venue ?? 'Ditentukan kemudian',
                 'guest_count' => $event->guest_count,
+                'eo_fee' => $eoFee,
                 'agreed_price' => $totalAgreed,
             ],
             'client' => [
@@ -111,13 +132,10 @@ class InvoiceController extends Controller
                 'contact' => $event->manual_client_contact ?? '-',
             ],
             'company' => $this->getCompanyProfile(),
-            'items' => $event->vendorAssignments->map(fn ($assignment) => [
-                'category' => ucfirst($assignment->vendor->category ?? 'Layanan'),
-                'vendor_name' => $assignment->vendor->business_name ?? 'Mitra Vendor',
-                'package_name' => $assignment->package_name ?? 'Paket Layanan',
-                'price' => (float) $assignment->locked_price,
-            ])->values()->all(),
+            'items' => $items,
             'financial_summary' => [
+                'vendors_subtotal' => $vendorsSubtotal,
+                'eo_fee' => $eoFee,
                 'total_contract' => $totalAgreed,
                 'billed_amount' => (float) $payment->nominal,
                 'total_paid' => $totalPaid,
@@ -153,6 +171,8 @@ class InvoiceController extends Controller
             'package',
         ]);
 
+        $vendorHonor = $assignment->getVendorHonorAmount();
+
         $data = [
             'document_type' => $assignment->payout_status === 'paid' ? 'payout_voucher' : 'vendor_invoice',
             'title' => $assignment->payout_status === 'paid'
@@ -165,11 +185,12 @@ class InvoiceController extends Controller
             'assignment' => [
                 'id' => $assignment->id,
                 'package_name' => $assignment->package_name,
-                'locked_price' => (float) $assignment->locked_price,
+                'vendor_fee' => $vendorHonor,
+                'locked_price' => $vendorHonor,
                 'eo_offer_status' => $assignment->eo_offer_status,
                 'client_approval' => $assignment->client_approval,
                 'payout_status' => $assignment->payout_status,
-                'payout_nominal' => (float) ($assignment->payout_nominal ?? $assignment->locked_price),
+                'payout_nominal' => (float) ($assignment->payout_nominal ?? $vendorHonor),
                 'payout_at' => $assignment->payout_at?->toIso8601String(),
                 'payout_proof_url' => $assignment->payout_proof_url,
                 'payout_note' => $assignment->payout_note,
@@ -229,7 +250,7 @@ class InvoiceController extends Controller
 
         $nominal = ! empty($validated['nominal'])
             ? (float) $validated['nominal']
-            : (float) $assignment->locked_price;
+            : $assignment->getVendorHonorAmount();
 
         $proofUrl = null;
         if ($request->hasFile('proof')) {

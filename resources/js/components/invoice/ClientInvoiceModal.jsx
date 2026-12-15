@@ -297,6 +297,22 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
 
                                 {/* Kotak Total Keuangan */}
                                 <div className="w-full sm:w-5/12 print:w-5/12 bg-[#FAF6F0] p-4 rounded-2xl border border-[#E8E2D7] space-y-2">
+                                    {Number(invoiceData.financial_summary.eo_fee || 0) > 0 && (
+                                        <>
+                                            <div className="flex justify-between text-xs text-[#738075]">
+                                                <span>Subtotal Paket Vendor:</span>
+                                                <span className="text-[#2F3931] font-semibold">
+                                                    {formatRupiah(invoiceData.financial_summary.vendors_subtotal)}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between text-xs text-[#738075]">
+                                                <span>Biaya Jasa EO:</span>
+                                                <span className="text-[#2F3931] font-semibold">
+                                                    {formatRupiah(invoiceData.financial_summary.eo_fee)}
+                                                </span>
+                                            </div>
+                                        </>
+                                    )}
                                     <div className="flex justify-between text-xs text-[#738075]">
                                         <span>Total Nilai Kontrak Acara:</span>
                                         <strong className="text-[#2F3931] font-semibold">

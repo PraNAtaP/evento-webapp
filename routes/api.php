@@ -187,11 +187,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/admin/vendors/{vendor}/reject', [AdminVendorController::class, 'reject'])
             ->name('api.admin.vendors.reject');
 
-        // Board Inspector (detail event, reschedule, dan pembatalan acara oleh EO)
+        // Board Inspector (detail event, reschedule, biaya jasa EO, dan pembatalan acara oleh EO)
         Route::get('/events/{event}', [EventInspectorController::class, 'show'])
             ->name('api.events.show');
         Route::patch('/events/{event}/reschedule', [EventInspectorController::class, 'reschedule'])
             ->name('api.events.reschedule');
+        Route::patch('/events/{event}/eo-fee', [EventInspectorController::class, 'updateEoFee'])
+            ->name('api.events.eo-fee.update');
         Route::post('/events/{event}/cancel', [EventInspectorController::class, 'cancel'])
             ->name('api.events.cancel');
 

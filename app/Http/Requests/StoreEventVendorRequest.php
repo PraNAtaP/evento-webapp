@@ -3,8 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\Event;
+use App\Models\VendorPackage;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreEventVendorRequest extends FormRequest
 {
@@ -33,9 +35,49 @@ class StoreEventVendorRequest extends FormRequest
                     ->where('event_id', $eventId),
             ],
             // Batas decimal(12,2). Harga tidak dapat diedit setelah ditambahkan.
-            'price' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'price' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'notes' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    /**
+     * Memastikan harga tidak bernilai 0 dan penyesuaian minimal sama dengan harga paket vendor.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->has('package_id') || $validator->errors()->has('price')) {
+                return;
+            }
+
+            $packageId = $this->input('package_id');
+            if (! $packageId) {
+                return;
+            }
+
+            $package = VendorPackage::query()->find($packageId);
+            if (! $package) {
+                return;
+            }
+
+            $rawPrice = $this->input('price');
+            $hasCustomPrice = $rawPrice !== null && trim((string) $rawPrice) !== '';
+            $effectivePrice = $hasCustomPrice ? (float) $rawPrice : (float) $package->price;
+
+            if ($effectivePrice <= 0) {
+                $validator->errors()->add('price', 'Harga vendor harus lebih dari Rp 0.');
+
+                return;
+            }
+
+            if ($hasCustomPrice && $effectivePrice < (float) $package->price) {
+                $formattedPackagePrice = 'Rp '.number_format((float) $package->price, 0, ',', '.');
+                $validator->errors()->add(
+                    'price',
+                    "Harga yang disesuaikan tidak boleh di bawah harga paket vendor ({$formattedPackagePrice})."
+                );
+            }
+        });
     }
 
     /**
@@ -48,7 +90,7 @@ class StoreEventVendorRequest extends FormRequest
             'package_id.exists' => 'Paket tidak ditemukan.',
             'package_id.unique' => 'Paket ini sudah ada di acara ini.',
             'price.numeric' => 'Harga harus berupa angka.',
-            'price.min' => 'Harga tidak boleh negatif.',
+            'price.gt' => 'Harga vendor harus lebih dari Rp 0.',
             'price.max' => 'Harga terlalu besar.',
             'notes.max' => 'Catatan maksimal 500 karakter.',
         ];

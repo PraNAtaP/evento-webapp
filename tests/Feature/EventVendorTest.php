@@ -84,28 +84,40 @@ class EventVendorTest extends TestCase
         ]);
     }
 
-    public function test_custom_price_is_stored_while_package_price_snapshot_stays(): void
+    public function test_custom_price_above_package_is_stored_while_package_price_snapshot_stays(): void
     {
         $event = $this->draftingEvent();
 
-        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 22500000, 'notes' => 'Nego diskon 10%'])
+        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 27500000, 'notes' => 'Penyesuaian di atas paket'])
             ->assertCreated()
-            ->assertJsonPath('data.price', 22500000)
+            ->assertJsonPath('data.price', 27500000)
             ->assertJsonPath('data.package_price', 25000000)
-            ->assertJsonPath('data.notes', 'Nego diskon 10%');
+            ->assertJsonPath('data.notes', 'Penyesuaian di atas paket');
 
         $assignment = EventVendorAssignment::firstOrFail();
-        $this->assertEquals(22500000, (float) $assignment->locked_price);
+        $this->assertEquals(27500000, (float) $assignment->locked_price);
         $this->assertEquals(25000000, (float) $assignment->package_price);
+        $this->assertEquals(25000000, $assignment->getVendorHonorAmount());
     }
 
-    public function test_price_zero_is_accepted_and_not_replaced_by_package_price(): void
+    public function test_price_zero_and_below_package_price_are_rejected(): void
     {
         $event = $this->draftingEvent();
 
         $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 0])
-            ->assertCreated()
-            ->assertJsonPath('data.price', 0);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['price']);
+
+        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 22500000])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['price']);
+
+        $zeroPackage = VendorPackage::factory()->for($this->vendor)->create(['price' => 0]);
+        $this->addVendor($event, ['package_id' => $zeroPackage->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['price']);
+
+        $this->assertSame(0, EventVendorAssignment::count());
     }
 
     public function test_vendor_id_is_derived_from_package_not_from_input(): void
@@ -125,11 +137,11 @@ class EventVendorTest extends TestCase
 
         $this->assertSame(0.0, (float) $this->inspect($event)['vendors_total']);
 
-        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 20000000])->assertCreated();
+        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 27500000])->assertCreated();
         $this->addVendor($event, ['package_id' => $second->id])->assertCreated();
 
         $data = $this->inspect($event);
-        $this->assertEquals(25000000, $data['vendors_total']);
+        $this->assertEquals(32500000, $data['vendors_total']);
         $this->assertCount(2, $data['vendors']);
     }
 
@@ -553,9 +565,9 @@ class EventVendorTest extends TestCase
         $this->assertContains('Belum ada vendor yang menerima tawaran.', $data['send_quotation_blockers']);
     }
 
-    public function test_can_send_quotation_is_true_with_at_least_one_accepted_and_zero_pending(): void
+    public function test_can_send_quotation_is_true_with_at_least_one_accepted_zero_pending_and_positive_eo_fee(): void
     {
-        $event = $this->draftingEvent();
+        $event = $this->draftingEvent(['eo_fee' => 5000000]);
         EventVendorAssignment::factory()->for($event)->accepted()->create();
         // Rejected baris tidak menghalangi
         EventVendorAssignment::factory()->for($event)->rejected()->create();
@@ -566,32 +578,74 @@ class EventVendorTest extends TestCase
         $this->assertEmpty($data['send_quotation_blockers']);
     }
 
+    public function test_eo_fee_can_be_updated_per_event_and_is_required_before_sending_quotation(): void
+    {
+        $event = $this->draftingEvent();
+        EventVendorAssignment::factory()->for($event)->accepted()->create([
+            'package_price' => 25000000,
+            'locked_price' => 27500000,
+        ]);
+
+        // Awalnya eo_fee = 0 -> muncul blocker dan can_send_quotation false
+        $initial = $this->inspect($event);
+        $this->assertFalse($initial['can_send_quotation']);
+        $this->assertContains('Biaya jasa EO wajib diatur lebih dari Rp 0.', $initial['send_quotation_blockers']);
+
+        // EO mengisi 0 atau negatif ditolak
+        $this->actingAs($this->eo, 'sanctum')
+            ->patchJson("/api/events/{$event->id}/eo-fee", ['eo_fee' => 0])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['eo_fee']);
+
+        // Non-EO ditolak
+        $this->actingAs(User::factory()->client()->create(), 'sanctum')
+            ->patchJson("/api/events/{$event->id}/eo-fee", ['eo_fee' => 4500000])
+            ->assertForbidden();
+
+        // EO mengisi Biaya Jasa EO valid -> quotation_total = 27.5jt + 4.5jt = 32jt
+        $this->actingAs($this->eo, 'sanctum')
+            ->patchJson("/api/events/{$event->id}/eo-fee", ['eo_fee' => 4500000])
+            ->assertOk()
+            ->assertJsonPath('data.eo_fee', 4500000)
+            ->assertJsonPath('data.vendors_total', 27500000)
+            ->assertJsonPath('data.quotation_total', 32000000)
+            ->assertJsonPath('data.can_send_quotation', true);
+    }
+
     public function test_eo_can_successfully_send_quotation_to_client(): void
     {
-        $event = $this->draftingEvent(['dp_percentage' => 30.00]);
+        $event = $this->draftingEvent(['dp_percentage' => 30.00, 'eo_fee' => 5000000]);
         EventVendorAssignment::factory()->for($event)->accepted()->create();
 
         $response = $this->actingAs($this->eo, 'sanctum')
             ->postJson("/api/events/{$event->id}/send-quotation", [
                 'dp_percentage' => 45,
+                'eo_fee' => 6000000,
             ]);
 
         $response->assertOk()
             ->assertJsonPath('message', 'Penawaran berhasil dikirim ke klien.')
             ->assertJsonPath('event.id', $event->id)
             ->assertJsonPath('event.kanban_status', 'client_review')
-            ->assertJsonPath('event.dp_percentage', '45.00');
+            ->assertJsonPath('event.dp_percentage', '45.00')
+            ->assertJsonPath('event.eo_fee', '6000000.00');
 
         $this->assertSame('client_review', $event->fresh()->kanban_status);
         $this->assertEquals(45.0, (float) $event->fresh()->dp_percentage);
+        $this->assertEquals(6000000.0, (float) $event->fresh()->eo_fee);
 
-        // Setelah terkirim: vendor list menjadi read-only
+        // Setelah terkirim: vendor list dan biaya EO menjadi read-only
         $inspectorData = $this->inspect($event);
         $this->assertFalse($inspectorData['can_manage_vendors']);
         $this->assertFalse($inspectorData['can_send_quotation']);
 
-        // Tambah vendor ditolak
+        // Tambah vendor dan ubah biaya EO ditolak
         $this->addVendor($event, ['package_id' => $this->package->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['event']);
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->patchJson("/api/events/{$event->id}/eo-fee", ['eo_fee' => 7000000])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['event']);
     }
@@ -611,7 +665,7 @@ class EventVendorTest extends TestCase
 
     public function test_double_click_or_resending_already_moved_event_fails_cleanly(): void
     {
-        $event = $this->draftingEvent();
+        $event = $this->draftingEvent(['eo_fee' => 5000000]);
         EventVendorAssignment::factory()->for($event)->accepted()->create();
 
         // Pengiriman pertama sukses
@@ -690,7 +744,7 @@ class EventVendorTest extends TestCase
         $service = app(KanbanTransitionService::class);
 
         // 1. Tanpa vendor
-        $e1 = $this->draftingEvent(['event_date' => now()->addDays(1)->toDateString()]);
+        $e1 = $this->draftingEvent(['event_date' => now()->addDays(1)->toDateString(), 'eo_fee' => 5000000]);
         $this->assertFalse($this->inspect($e1)['can_send_quotation']);
         try {
             $service->transition($e1, 'client_review');
@@ -703,7 +757,7 @@ class EventVendorTest extends TestCase
         }
 
         // 2. Semua pending
-        $e2 = $this->draftingEvent(['event_date' => now()->addDays(2)->toDateString()]);
+        $e2 = $this->draftingEvent(['event_date' => now()->addDays(2)->toDateString(), 'eo_fee' => 5000000]);
         EventVendorAssignment::factory()->for($e2)->pending()->create();
         $this->assertFalse($this->inspect($e2)['can_send_quotation']);
         try {
@@ -717,7 +771,7 @@ class EventVendorTest extends TestCase
         }
 
         // 3. Campuran: 1 accepted + 1 pending
-        $e3 = $this->draftingEvent(['event_date' => now()->addDays(3)->toDateString()]);
+        $e3 = $this->draftingEvent(['event_date' => now()->addDays(3)->toDateString(), 'eo_fee' => 5000000]);
         EventVendorAssignment::factory()->for($e3)->accepted()->create();
         EventVendorAssignment::factory()->for($e3)->pending()->create();
         $this->assertFalse($this->inspect($e3)['can_send_quotation']);
@@ -732,7 +786,7 @@ class EventVendorTest extends TestCase
         }
 
         // 4. Hanya rejected
-        $e4 = $this->draftingEvent(['event_date' => now()->addDays(4)->toDateString()]);
+        $e4 = $this->draftingEvent(['event_date' => now()->addDays(4)->toDateString(), 'eo_fee' => 5000000]);
         EventVendorAssignment::factory()->for($e4)->rejected()->create();
         $this->assertFalse($this->inspect($e4)['can_send_quotation']);
         try {
@@ -745,12 +799,26 @@ class EventVendorTest extends TestCase
             );
         }
 
-        // 5. Accepted + Rejected
-        $e5 = $this->draftingEvent(['event_date' => now()->addDays(5)->toDateString()]);
+        // 5. Accepted + Rejected + eo_fee > 0
+        $e5 = $this->draftingEvent(['event_date' => now()->addDays(5)->toDateString(), 'eo_fee' => 5000000]);
         EventVendorAssignment::factory()->for($e5)->accepted()->create();
         EventVendorAssignment::factory()->for($e5)->rejected()->create();
         $this->assertTrue($this->inspect($e5)['can_send_quotation']);
         $transitioned = $service->transition($e5, 'client_review');
         $this->assertSame('client_review', $transitioned->kanban_status);
+
+        // 6. Accepted vendor tetapi eo_fee = 0
+        $e6 = $this->draftingEvent(['event_date' => now()->addDays(6)->toDateString(), 'eo_fee' => 0]);
+        EventVendorAssignment::factory()->for($e6)->accepted()->create();
+        $this->assertFalse($this->inspect($e6)['can_send_quotation']);
+        try {
+            $service->transition($e6, 'client_review');
+            $this->fail('Harus gagal.');
+        } catch (ValidationException $ex) {
+            $this->assertSame(
+                'Biaya jasa EO wajib diatur lebih dari Rp 0.',
+                $ex->errors()['eo_fee'][0]
+            );
+        }
     }
 }

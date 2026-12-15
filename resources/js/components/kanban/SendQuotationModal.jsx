@@ -13,6 +13,9 @@ export default function SendQuotationModal({ event, onClose, onSent }) {
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 
+    const [eoFee, setEoFee] = useState(
+        Number(event?.eo_fee) > 0 ? String(Math.round(Number(event.eo_fee))) : ""
+    );
     const [dpPercentage, setDpPercentage] = useState(
         event?.dp_percentage ? String(Math.round(Number(event.dp_percentage))) : "30"
     );
@@ -65,15 +68,23 @@ export default function SendQuotationModal({ event, onClose, onSent }) {
         ? event.vendors.filter((v) => v.offer_status !== "rejected")
         : [];
 
-    const total = Number(event.vendors_total || 0);
+    const vendorsSubtotal = Number(event.vendors_total || 0);
+    const eoFeeNumber = Number(eoFee);
+    const isEoFeeValid = Number.isFinite(eoFeeNumber) && eoFeeNumber > 0;
+    const total = vendorsSubtotal + (isEoFeeValid ? eoFeeNumber : 0);
     const pctNumber = Number(dpPercentage);
     const isDpValid = Number.isFinite(pctNumber) && pctNumber >= 10 && pctNumber <= 100;
-    const dpAmount = isDpValid ? Math.round(total * (pctNumber / 100)) : 0;
-    const pelunasanAmount = isDpValid ? Math.max(0, total - dpAmount) : 0;
+    const dpAmount = isDpValid && isEoFeeValid ? Math.round(total * (pctNumber / 100)) : 0;
+    const pelunasanAmount = isDpValid && isEoFeeValid ? Math.max(0, total - dpAmount) : 0;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (submitting) return;
+
+        if (!isEoFeeValid) {
+            setError("Biaya jasa EO wajib diisi lebih dari Rp 0.");
+            return;
+        }
 
         if (!isDpValid) {
             setError("Persentase DP harus berupa angka antara 10% sampai 100%.");
@@ -86,10 +97,12 @@ export default function SendQuotationModal({ event, onClose, onSent }) {
         try {
             const response = await api.post(`/events/${event.id}/send-quotation`, {
                 dp_percentage: pctNumber,
+                eo_fee: eoFeeNumber,
             });
             await onSent?.(response.data.event);
         } catch (err) {
             const msg =
+                err.response?.data?.errors?.eo_fee?.[0] ||
                 err.response?.data?.errors?.target_status?.[0] ||
                 err.response?.data?.errors?.dp_percentage?.[0] ||
                 err.response?.data?.errors?.event?.[0] ||
@@ -160,10 +173,42 @@ export default function SendQuotationModal({ event, onClose, onSent }) {
                         </ul>
                     </div>
 
-                    {/* Total Harga Penawaran */}
-                    <div className="flex items-baseline justify-between border-t border-[#E8E2D7] pt-2 px-1">
-                        <span className="text-xs font-medium text-[#738075]">Total Nilai Penawaran</span>
-                        <span className="text-base font-extrabold text-[#657166]">{formatRupiah(total)}</span>
+                    {/* Input Biaya Jasa EO */}
+                    <div>
+                        <div className="flex items-center justify-between mb-1">
+                            <label htmlFor="send-quotation-eo-fee" className="block text-xs font-semibold text-[#2F3931]">
+                                Biaya Jasa EO (Rp)
+                            </label>
+                            <span className="text-[11px] text-[#738075]">Wajib &gt; Rp 0</span>
+                        </div>
+                        <input
+                            id="send-quotation-eo-fee"
+                            type="number"
+                            min="1"
+                            step="any"
+                            value={eoFee}
+                            onChange={(e) => setEoFee(e.target.value)}
+                            disabled={submitting}
+                            className="w-full px-3 py-2 text-sm border border-[#E8E2D7] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#657166]/20 focus:border-[#657166] disabled:bg-[#FAF6F0]"
+                        />
+                    </div>
+
+                    {/* Rincian Subtotal Vendor, Biaya EO, dan Total Penawaran */}
+                    <div className="space-y-1.5 border-t border-[#E8E2D7] pt-3 px-1 text-xs">
+                        <div className="flex items-baseline justify-between">
+                            <span className="text-[#738075]">Subtotal Paket Vendor</span>
+                            <span className="font-semibold text-[#2F3931]">{formatRupiah(vendorsSubtotal)}</span>
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                            <span className="text-[#738075]">Biaya Jasa EO</span>
+                            <span className="font-semibold text-[#2F3931]">
+                                {isEoFeeValid ? formatRupiah(eoFeeNumber) : "-"}
+                            </span>
+                        </div>
+                        <div className="flex items-baseline justify-between pt-1.5 border-t border-dashed border-[#E8E2D7]">
+                            <span className="font-bold text-[#2F3931]">Total Nilai Penawaran</span>
+                            <span className="text-base font-extrabold text-[#657166]">{formatRupiah(total)}</span>
+                        </div>
                     </div>
 
                     {/* Catatan Venue Jika Klien Belum Punya Venue */}
@@ -240,7 +285,7 @@ export default function SendQuotationModal({ event, onClose, onSent }) {
                         </button>
                         <button
                             type="submit"
-                            disabled={submitting || !isDpValid}
+                            disabled={submitting || !isDpValid || !isEoFeeValid}
                             className="px-4 py-2 bg-[#657166] hover:bg-[#556056] text-white font-bold text-xs rounded-xl shadow-xs transition-colors disabled:opacity-50"
                         >
                             {submitting ? "Mengirim..." : "Kirim Penawaran"}

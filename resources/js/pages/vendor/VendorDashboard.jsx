@@ -65,7 +65,7 @@ export default function VendorDashboard() {
     const activeJobsCount = activeJobs.length;
     const paidJobs = activeJobs.filter((job) => job.payout_status === "paid");
     const totalPaidOut = paidJobs.reduce(
-        (sum, job) => sum + (Number(job.payout_nominal || job.agreed_price) || 0),
+        (sum, job) => sum + (Number(job.payout_nominal || job.vendor_fee || job.package?.price || job.locked_price) || 0),
         0
     );
     const packagesCount = packages.length;
@@ -363,7 +363,7 @@ export default function VendorDashboard() {
                                                     {job.event?.name || "Acara Klien"}
                                                 </h3>
                                                 <p className="text-xs font-semibold text-[#657166] mt-0.5">
-                                                    Nilai Honor: {formatRupiah(job.agreed_price)}
+                                                    Nilai Honor: {formatRupiah(job.vendor_fee || job.package?.price || job.locked_price)}
                                                 </p>
                                             </div>
 
@@ -448,7 +448,7 @@ export default function VendorDashboard() {
                                                     </h3>
                                                     <p className="text-xs text-[#738075] mt-0.5">
                                                         Paket: <strong>{job.package?.package_name}</strong> • Honor:{" "}
-                                                        <strong>{formatRupiah(job.agreed_price)}</strong>
+                                                        <strong>{formatRupiah(job.vendor_fee || job.package?.price || job.locked_price)}</strong>
                                                     </p>
                                                     <p className="text-[11px] text-[#556056] mt-1 flex items-center gap-1">
                                                         <span>📸 {progressCount} Laporan Kesiapan Lapangan</span>

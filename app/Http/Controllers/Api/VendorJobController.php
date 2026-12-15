@@ -33,7 +33,10 @@ class VendorJobController extends Controller
                 $q->whereNotIn('kanban_status', ['cancelled', 'rejected', 'done']);
             })
             ->latest()
-            ->get();
+            ->get()
+            ->each(function (EventVendorAssignment $assignment): void {
+                $assignment->setAttribute('vendor_fee', $assignment->getVendorHonorAmount());
+            });
 
         return response()->json([
             'data' => $jobOffers,
@@ -97,7 +100,8 @@ class VendorJobController extends Controller
 
         $assignment->save();
 
-        $assignment->load('event');
+        $assignment->load('event', 'package');
+        $assignment->setAttribute('vendor_fee', $assignment->getVendorHonorAmount());
         $statusText = $validated['status'] === 'accepted' ? 'menerima' : 'menolak';
         AdminNotificationService::notifyAdmins(
             title: 'Respon Tawaran Pekerjaan Vendor',

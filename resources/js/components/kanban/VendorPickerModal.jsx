@@ -371,9 +371,14 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
         e.preventDefault();
         if (!pkg || submitting) return;
 
-        const parsed = parsePriceInput(price);
-        if (parsed.error || parsed.value === null) {
-            setErrors({ price: parsed.error ?? "Harga wajib diisi." });
+        const packagePrice = Number(pkg.price ?? 0);
+        const parsed = parsePriceInput(price, packagePrice > 0 ? packagePrice : 1);
+        if (parsed.error) {
+            setErrors({ price: parsed.error });
+            return;
+        }
+        if (parsed.value === null && packagePrice <= 0) {
+            setErrors({ price: "Harga harus lebih dari Rp 0." });
             return;
         }
 
@@ -383,7 +388,7 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
         try {
             await api.post(`/events/${eventId}/vendors`, {
                 package_id: pkg.id,
-                price: parsed.value,
+                price: parsed.value ?? packagePrice,
                 notes: notes.trim() === "" ? null : notes.trim(),
             });
             await onAdded();
@@ -425,14 +430,17 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
                             id="vendor-price"
                             type="number"
                             inputMode="decimal"
-                            min="0"
+                            min={Number(pkg.price) > 0 ? Number(pkg.price) : 1}
                             step="any"
                             value={price}
                             onChange={(e) => setPrice(e.target.value)}
                             aria-invalid={Boolean(errors.price)}
-                            aria-describedby={errors.price ? "vendor-price-error" : undefined}
+                            aria-describedby={errors.price ? "vendor-price-error" : "vendor-price-hint"}
                             className="mt-1 w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
+                        <p id="vendor-price-hint" className="mt-1 text-[11px] text-slate-500">
+                            Minimal sama dengan harga paket ({formatRupiah(pkg.price)}) atau disesuaikan ke atas, dan tidak boleh Rp 0.
+                        </p>
                         {errors.price && (
                             <p id="vendor-price-error" role="alert" className="mt-1 text-xs text-rose-600">
                                 {errors.price}

@@ -62,14 +62,19 @@ describe("parsePriceInput", () => {
         expect(parsePriceInput(null)).toEqual({ value: null });
     });
 
-    it("menerima angka >= 0, termasuk 0", () => {
+    it("menerima angka > 0 dan memvalidasi batas minimum", () => {
         expect(parsePriceInput("45000000")).toEqual({ value: 45000000 });
-        expect(parsePriceInput("0")).toEqual({ value: 0 });
         expect(parsePriceInput(1500.5)).toEqual({ value: 1500.5 });
+        expect(parsePriceInput("25000000", 25000000)).toEqual({ value: 25000000 });
+        expect(parsePriceInput("30000000", 25000000)).toEqual({ value: 30000000 });
     });
 
-    it("menolak negatif dan non-angka", () => {
-        expect(parsePriceInput("-1").error).toBe("Harga tidak boleh negatif.");
+    it("menolak 0, negatif, non-angka, dan harga di bawah paket", () => {
+        expect(parsePriceInput("0").error).toBe("Harga harus lebih dari Rp 0.");
+        expect(parsePriceInput("-1").error).toBe("Harga harus lebih dari Rp 0.");
+        expect(parsePriceInput("20000000", 25000000).error).toBe(
+            "Harga yang disesuaikan tidak boleh di bawah harga paket vendor."
+        );
         expect(parsePriceInput("abc").error).toBe("Harga harus berupa angka.");
     });
 });
