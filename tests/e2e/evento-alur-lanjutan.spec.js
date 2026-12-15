@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
 /**
@@ -38,20 +39,30 @@ test("E01. EO login lewat form lalu keluar", async ({ page }) => {
     await login(page, "eo@evento.test");
     await expect(page).toHaveURL(/admin\/dashboard/);
     await page.getByRole("button", { name: "Keluar" }).first().click();
-    const yes = page.getByRole("button", { name: /^(ya|keluar)/i }).last();
-    if (await yes.isVisible().catch(() => false)) await yes.click();
-    await expect(page).toHaveURL(/login|\/$/);
+    await expect(page).toHaveURL((url) => url.pathname === "/login");
+    await expect(page.locator("input[type='email']")).toBeVisible();
 });
 
+for (const [role, email, dashboard] of [
+    ["Klien", "client@evento.test", "/client/dashboard"],
+    ["Vendor", "vendor@evento.test", "/vendor/dashboard"],
+]) {
+    test(`E01b. ${role} login lewat form dan masuk ke dashboard sesuai peran`, async ({ page }) => {
+        await login(page, email);
+        await expect(page).toHaveURL((url) => url.pathname === dashboard);
+    });
+}
+
 test("E02. Calon klien mendaftar akun dan diarahkan ke verifikasi email", async ({ page }) => {
+    const email = `maya.uji+${randomUUID()}@evento.test`;
     await page.goto("/register");
     await page.getByPlaceholder("cth: Maya Pratama").fill("Maya Uji");
-    await page.getByPlaceholder("nama@email.com").fill("maya.uji@evento.test");
+    await page.getByPlaceholder("nama@email.com").fill(email);
     await page.getByPlaceholder("Minimal 8 karakter").fill(PASSWORD);
     await page.getByPlaceholder("Ulangi kata sandi").fill(PASSWORD);
     await page.locator("form button[type='submit']").click();
     await expect(page).toHaveURL(/verify-email/);
-    await expect(page.getByText("maya.uji@evento.test")).toBeVisible();
+    await expect(page.getByText(email, { exact: true })).toBeVisible();
 });
 
 test("E03. Klien mengajukan acara baru dari kalender", async ({ page }) => {
@@ -77,14 +88,35 @@ test("E04. EO menerima pesanan masuk", async ({ page }) => {
     await expect(page.getByText(/berhasil diterima/i).first()).toBeVisible();
 });
 
-test("E05. Menolak pesanan tanpa alasan harus dicegah (F-EO-10)", async ({ page }) => {
+test("E05. EO wajib mengisi alasan sebelum menolak pesanan (BUG048)", async ({ page }) => {
+    const eventName = "Intimate Garden Engagement";
+    const reason = "Kapasitas EO sudah penuh pada tanggal acara.";
     await login(page, "eo@evento.test");
     await page.goto("/admin/orders");
-    await row(page, "Intimate Garden Engagement").getByRole("button", { name: "Tolak" }).click();
-    const response = page.waitForResponse((res) => res.url().includes("/reject"), { timeout: 4000 }).catch(() => null);
-    await page.getByRole("button", { name: "Konfirmasi Tolak" }).click();
-    const res = await response;
-    expect(res && res.ok(), "pesanan tertolak padahal alasan dikosongkan").toBeFalsy();
+    await row(page, eventName).getByRole("button", { name: "Tolak" }).click();
+
+    const reasonInput = page.getByPlaceholder(/Tanggal bertabrakan/);
+    const submit = page.getByRole("button", { name: "Konfirmasi Tolak" });
+    await submit.click();
+    await expect(reasonInput).toHaveJSProperty("value", "");
+    await expect(reasonInput).toHaveJSProperty("required", true);
+    await expect(submit).toBeVisible();
+
+    await reasonInput.fill("   ");
+    await submit.click();
+    await expect(page.getByText("Alasan penolakan wajib diisi.", { exact: true })).toBeVisible();
+    await expect(submit).toBeVisible();
+
+    await reasonInput.fill(reason);
+    const [response] = await Promise.all([
+        page.waitForResponse((res) => res.request().method() === "PATCH" && /\/api\/admin\/orders\/\d+\/reject$/.test(new URL(res.url()).pathname)),
+        submit.click(),
+    ]);
+    expect(response.status()).toBe(200);
+    await expect(submit).toBeHidden();
+
+    await page.getByRole("button", { name: "Ditolak", exact: true }).click();
+    await expect(row(page, eventName)).toContainText(reason);
 });
 
 test("E06. Penawaran yang sampai ke klien bernilai di atas Rp 0 (data awal Sweet 17th)", async ({ page }) => {
