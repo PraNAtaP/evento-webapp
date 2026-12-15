@@ -120,6 +120,16 @@ class InvoiceAndPayoutTest extends TestCase
     }
 
     /**
+     * Test vendor tidak dapat melihat invoice milik klien (403).
+     */
+    public function test_vendor_cannot_view_client_invoice(): void
+    {
+        $this->actingAs($this->vendorUser, 'sanctum')
+            ->getJson("/api/payments/{$this->dpPayment->id}/invoice")
+            ->assertForbidden();
+    }
+
+    /**
      * Test tagihan berstatus paid berubah menjadi kuitansi pembayaran resmi (receipt/nota).
      */
     public function test_verified_payment_becomes_official_receipt(): void
