@@ -699,11 +699,10 @@ export default function ClientBookedEventsPage() {
                                     <div
                                         key={evt.id}
                                         onClick={() => setSelectedEventId(evt.id)}
-                                        className={`rounded-2xl border p-4 shadow-xs transition-all cursor-pointer text-left relative ${
-                                            isSelected
-                                                ? "bg-white border-[#657166] ring-2 ring-[#657166]/20 shadow-md"
-                                                : "bg-white border-[#E8E2D7] hover:border-[#CFD8C4] hover:bg-[#FAF6F0]/50"
-                                        }`}
+                                        className={`rounded-2xl border p-4 shadow-xs transition-all cursor-pointer text-left relative ${isSelected
+                                            ? "bg-white border-[#657166] ring-2 ring-[#657166]/20 shadow-md"
+                                            : "bg-white border-[#E8E2D7] hover:border-[#CFD8C4] hover:bg-[#FAF6F0]/50"
+                                            }`}
                                     >
                                         <div className="flex items-start justify-between gap-2 mb-2">
                                             <h3 className="text-sm font-extrabold text-[#2F3931] leading-tight">
@@ -746,11 +745,11 @@ export default function ClientBookedEventsPage() {
                                             <span className="font-extrabold text-[#1D4A54]">
                                                 {formatRupiah(
                                                     evt.agreed_price ||
-                                                        (["client_review", "drafting_quotation"].includes(evt.kanban_status) && evt.quotation_total > 0
-                                                            ? evt.quotation_total
-                                                            : null) ||
-                                                        evt.estimated_budget ||
-                                                        evt.budget
+                                                    (["client_review", "drafting_quotation"].includes(evt.kanban_status) && evt.quotation_total > 0
+                                                        ? evt.quotation_total
+                                                        : null) ||
+                                                    evt.estimated_budget ||
+                                                    evt.budget
                                                 )}
                                             </span>
                                         </div>
@@ -786,11 +785,10 @@ export default function ClientBookedEventsPage() {
                                                     key={pageNum}
                                                     type="button"
                                                     onClick={() => setPage(pageNum)}
-                                                    className={`w-6 h-6 rounded-md font-bold text-xs transition cursor-pointer ${
-                                                        page === pageNum
-                                                            ? "bg-[#657166] text-white"
-                                                            : "bg-white border border-[#E8E2D7] text-[#2F3931] hover:bg-[#FAF6F0]"
-                                                    }`}
+                                                    className={`w-6 h-6 rounded-md font-bold text-xs transition cursor-pointer ${page === pageNum
+                                                        ? "bg-[#657166] text-white"
+                                                        : "bg-white border border-[#E8E2D7] text-[#2F3931] hover:bg-[#FAF6F0]"
+                                                        }`}
                                                 >
                                                     {pageNum}
                                                 </button>
@@ -1140,8 +1138,8 @@ export default function ClientBookedEventsPage() {
                                             {activeEvent.kanban_status === "cancelled"
                                                 ? "Acara ini telah dibatalkan oleh EO."
                                                 : activeEvent.kanban_status === "request" || activeEvent.kanban_status === "drafting_quotation"
-                                                ? "Tagihan DP 50% akan otomatis dibuat setelah Anda menyetujui penawaran dari EO."
-                                                : "Hubungi admin EO jika tagihan belum tersedia."}
+                                                    ? "Tagihan DP 50% akan otomatis dibuat setelah Anda menyetujui penawaran dari EO."
+                                                    : "Hubungi admin EO jika tagihan belum tersedia."}
                                         </p>
                                     </div>
                                 )}
