@@ -64,7 +64,7 @@ class EventVendorController extends Controller
             try {
                 Mail::to($vendorUserEmail)->send(new VendorJobOfferMail($assignment, $assignment->vendor, $event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email VendorJobOfferMail ke {$vendorUserEmail}: ".$e->getMessage());
+                Log::warning("Gagal mengirim email VendorJobOfferMail ke {$vendorUserEmail}: " . $e->getMessage());
             }
         }
 
@@ -138,7 +138,7 @@ class EventVendorController extends Controller
             try {
                 Mail::to($clientEmail)->send(new QuotationSentMail($event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email QuotationSentMail ke {$clientEmail}: ".$e->getMessage());
+                Log::warning("Gagal mengirim email QuotationSentMail ke {$clientEmail}: " . $e->getMessage());
             }
         }
 
@@ -153,7 +153,7 @@ class EventVendorController extends Controller
      */
     private function ensureVendorsManageable(Event $event): void
     {
-        if (! $event->canManageVendors()) {
+        if (!$event->canManageVendors()) {
             throw ValidationException::withMessages([
                 'event' => ['Vendor hanya dapat diubah saat acara berada di tahap Penyusunan Penawaran.'],
             ]);
