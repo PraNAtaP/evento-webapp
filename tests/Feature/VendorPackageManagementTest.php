@@ -188,4 +188,29 @@ class VendorPackageManagementTest extends TestCase
 
         $this->assertDatabaseMissing('vendor_packages', ['id' => $package->id]);
     }
+
+    public function test_vendor_cannot_create_or_update_package_with_zero_price(): void
+    {
+        $vendorUser = User::factory()->vendor()->create();
+        $vendor = Vendor::factory()->create(['user_id' => $vendorUser->id]);
+        $package = VendorPackage::factory()->create(['vendor_id' => $vendor->id, 'price' => 5000000]);
+
+        $this->actingAs($vendorUser, 'sanctum')
+            ->postJson('/api/vendor/packages', [
+                'package_name' => 'Paket Gratis',
+                'description' => 'Tidak valid.',
+                'price' => 0,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['price']);
+
+        $this->actingAs($vendorUser, 'sanctum')
+            ->putJson("/api/vendor/packages/{$package->id}", [
+                'package_name' => 'Paket Diubah Jadi Nol',
+                'description' => 'Tidak valid.',
+                'price' => 0,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['price']);
+    }
 }

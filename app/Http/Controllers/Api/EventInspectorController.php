@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 class EventInspectorController extends Controller
 {
@@ -61,6 +62,46 @@ class EventInspectorController extends Controller
             'message' => 'Jadwal acara berhasil diperbarui (Reschedule).',
             'data' => new EventInspectorResource($event),
             'event' => $event,
+        ]);
+    }
+
+    /**
+     * Mengatur Biaya Jasa EO per acara saat berada pada tahap Penyusunan Penawaran.
+     */
+    public function updateEoFee(Request $request, Event $event): JsonResponse
+    {
+        $validated = $request->validate([
+            'eo_fee' => ['required', 'numeric', 'gt:0', 'max:9999999999.99'],
+        ], [
+            'eo_fee.required' => 'Biaya jasa EO wajib diisi.',
+            'eo_fee.numeric' => 'Biaya jasa EO harus berupa angka.',
+            'eo_fee.gt' => 'Biaya jasa EO harus lebih dari Rp 0.',
+            'eo_fee.max' => 'Biaya jasa EO terlalu besar.',
+        ]);
+
+        $updatedEvent = DB::transaction(function () use ($event, $validated): Event {
+            $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
+
+            if (! $lockedEvent->canManageVendors()) {
+                throw ValidationException::withMessages([
+                    'event' => ['Biaya jasa EO hanya dapat diubah saat acara berada di tahap Penyusunan Penawaran.'],
+                ]);
+            }
+
+            $lockedEvent->update([
+                'eo_fee' => $validated['eo_fee'],
+            ]);
+
+            return $lockedEvent->fresh([
+                'client:id,name',
+                'vendorAssignments' => fn ($query) => $query->orderBy('id'),
+                'vendorAssignments.vendor:id,business_name,category',
+            ]);
+        });
+
+        return response()->json([
+            'message' => 'Biaya jasa EO berhasil disimpan.',
+            'data' => new EventInspectorResource($updatedEvent),
         ]);
     }
 

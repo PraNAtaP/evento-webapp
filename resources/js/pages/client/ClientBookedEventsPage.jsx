@@ -740,9 +740,18 @@ export default function ClientBookedEventsPage() {
                                         )}
 
                                         <div className="pt-2.5 border-t border-[#E8E2D7]/70 flex items-center justify-between text-xs">
-                                            <span className="text-[11px] text-[#738075]">Estimasi Biaya:</span>
+                                            <span className="text-[11px] text-[#738075]">
+                                                {evt.agreed_price ? "Total Kontrak:" : "Estimasi Biaya:"}
+                                            </span>
                                             <span className="font-extrabold text-[#1D4A54]">
-                                                {formatRupiah(evt.agreed_price || evt.estimated_budget || evt.budget)}
+                                                {formatRupiah(
+                                                    evt.agreed_price ||
+                                                        (["client_review", "drafting_quotation"].includes(evt.kanban_status) && evt.quotation_total > 0
+                                                            ? evt.quotation_total
+                                                            : null) ||
+                                                        evt.estimated_budget ||
+                                                        evt.budget
+                                                )}
                                             </span>
                                         </div>
 
@@ -1064,6 +1073,34 @@ export default function ClientBookedEventsPage() {
                                         <p className="text-[11px] mt-1">
                                             Tim Event Organizer akan segera memilihkan mitra vendor terbaik sesuai kebutuhan acara Anda.
                                         </p>
+                                    </div>
+                                )}
+
+                                {Number(activeEvent.eo_fee || 0) > 0 && (
+                                    <div className="mt-4 p-4 rounded-xl bg-[#FAF6F0] border border-[#E8E2D7] space-y-1.5 text-xs">
+                                        <div className="flex items-center justify-between text-[#738075]">
+                                            <span>Subtotal Paket Layanan Vendor</span>
+                                            <span className="font-semibold text-[#2F3931]">
+                                                {formatRupiah(
+                                                    (activeEvent.vendor_assignments || activeEvent.vendorAssignments || []).reduce(
+                                                        (sum, a) => sum + Number(a.locked_price || 0),
+                                                        0
+                                                    )
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between text-[#738075]">
+                                            <span>Biaya Jasa Event Organizer (EO)</span>
+                                            <span className="font-semibold text-[#2F3931]">
+                                                {formatRupiah(activeEvent.eo_fee)}
+                                            </span>
+                                        </div>
+                                        <div className="pt-1.5 border-t border-[#E8E2D7] flex items-center justify-between">
+                                            <span className="font-bold text-[#2F3931]">Total Nilai Penawaran / Kontrak</span>
+                                            <span className="font-extrabold text-[#1D4A54]">
+                                                {formatRupiah(activeEvent.agreed_price || activeEvent.quotation_total)}
+                                            </span>
+                                        </div>
                                     </div>
                                 )}
                             </div>

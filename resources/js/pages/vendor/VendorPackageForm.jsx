@@ -192,6 +192,16 @@ export default function VendorPackageForm() {
         // Mencegah submit berulang
         if (isSubmitting) return;
 
+        const numericPrice = Number(form.price.replace(/,/g, ""));
+        if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+            await showAlert({
+                title: "Harga Tidak Valid",
+                message: "Harga paket harus lebih dari Rp 0.",
+                type: "warning",
+            });
+            return;
+        }
+
         setIsSubmitting(true);
 
         try {

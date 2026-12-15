@@ -148,6 +148,7 @@ class AdminNotificationTest extends TestCase
         $client = User::factory()->client()->create(['email' => 'client@evento.test']);
         $event = Event::factory()->draftingQuotation()->create([
             'client_id' => $client->id,
+            'eo_fee' => 3000000,
         ]);
 
         EventVendorAssignment::factory()->accepted()->create([

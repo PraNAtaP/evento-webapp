@@ -32,15 +32,21 @@ export function isNegotiatedPrice(price, packagePrice) {
 
 /**
  * Parse input harga dari form.
- * "" -> { value: null } (server memakai harga paket); angka >= 0 -> { value }; selain itu { error }.
+ * "" -> { value: null } (server memakai harga paket); angka > 0 (dan >= minPrice bila ada) -> { value }; selain itu { error }.
  */
-export function parsePriceInput(raw) {
+export function parsePriceInput(raw, minPrice = null) {
     const text = String(raw ?? "").trim();
     if (text === "") return { value: null };
 
     const number = Number(text);
     if (!Number.isFinite(number)) return { error: "Harga harus berupa angka." };
-    if (number < 0) return { error: "Harga tidak boleh negatif." };
+    if (number <= 0) return { error: "Harga harus lebih dari Rp 0." };
+
+    if (minPrice !== null && minPrice !== undefined && Number.isFinite(Number(minPrice))) {
+        if (number < Number(minPrice)) {
+            return { error: "Harga yang disesuaikan tidak boleh di bawah harga paket vendor." };
+        }
+    }
 
     return { value: number };
 }

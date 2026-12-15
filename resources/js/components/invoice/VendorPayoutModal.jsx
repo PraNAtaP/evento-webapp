@@ -218,9 +218,9 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                                         <span className="font-medium text-[#2F3931]">{invoiceData.assignment.package_name}</span>
                                     </div>
                                     <div className="pt-2 border-t border-[#E8E2D7] flex justify-between items-baseline">
-                                        <span className="font-bold text-[#2F3931]">Total Honorarium Disepakati:</span>
+                                        <span className="font-bold text-[#2F3931]">Total Honorarium Vendor:</span>
                                         <strong className="text-base font-black text-[#1D4A54]">
-                                            {formatRupiah(invoiceData.assignment.locked_price)}
+                                            {formatRupiah(invoiceData.assignment.vendor_fee ?? invoiceData.assignment.locked_price)}
                                         </strong>
                                     </div>
                                 </div>
