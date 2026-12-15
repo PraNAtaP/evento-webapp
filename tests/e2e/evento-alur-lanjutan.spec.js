@@ -88,14 +88,35 @@ test("E04. EO menerima pesanan masuk", async ({ page }) => {
     await expect(page.getByText(/berhasil diterima/i).first()).toBeVisible();
 });
 
-test("E05. Menolak pesanan tanpa alasan harus dicegah (F-EO-10)", async ({ page }) => {
+test("E05. EO wajib mengisi alasan sebelum menolak pesanan (BUG048)", async ({ page }) => {
+    const eventName = "Intimate Garden Engagement";
+    const reason = "Kapasitas EO sudah penuh pada tanggal acara.";
     await login(page, "eo@evento.test");
     await page.goto("/admin/orders");
-    await row(page, "Intimate Garden Engagement").getByRole("button", { name: "Tolak" }).click();
-    const response = page.waitForResponse((res) => res.url().includes("/reject"), { timeout: 4000 }).catch(() => null);
-    await page.getByRole("button", { name: "Konfirmasi Tolak" }).click();
-    const res = await response;
-    expect(res && res.ok(), "pesanan tertolak padahal alasan dikosongkan").toBeFalsy();
+    await row(page, eventName).getByRole("button", { name: "Tolak" }).click();
+
+    const reasonInput = page.getByPlaceholder(/Tanggal bertabrakan/);
+    const submit = page.getByRole("button", { name: "Konfirmasi Tolak" });
+    await submit.click();
+    await expect(reasonInput).toHaveJSProperty("value", "");
+    await expect(reasonInput).toHaveJSProperty("required", true);
+    await expect(submit).toBeVisible();
+
+    await reasonInput.fill("   ");
+    await submit.click();
+    await expect(page.getByText("Alasan penolakan wajib diisi.", { exact: true })).toBeVisible();
+    await expect(submit).toBeVisible();
+
+    await reasonInput.fill(reason);
+    const [response] = await Promise.all([
+        page.waitForResponse((res) => res.request().method() === "PATCH" && /\/api\/admin\/orders\/\d+\/reject$/.test(new URL(res.url()).pathname)),
+        submit.click(),
+    ]);
+    expect(response.status()).toBe(200);
+    await expect(submit).toBeHidden();
+
+    await page.getByRole("button", { name: "Ditolak", exact: true }).click();
+    await expect(row(page, eventName)).toContainText(reason);
 });
 
 test("E06. Penawaran yang sampai ke klien bernilai di atas Rp 0 (data awal Sweet 17th)", async ({ page }) => {
