@@ -237,17 +237,17 @@ class ClientQuotationTest extends TestCase
             'eo_offer_status' => 'accepted',
             'client_approval' => 'pending',
             'package_price' => 30000000,
-            'locked_price' => 35000000, // Adjusted di atas harga paket
+            'locked_price' => 30000000,
         ]);
 
-        // Klien melihat quotation_total = 35jt + 5jt = 40jt beserta eo_fee
+        // Klien melihat quotation_total = 30jt + 5jt = 35jt beserta eo_fee
         $this->actingAs($this->client1, 'sanctum')
             ->getJson("/api/client/events/{$event->id}")
             ->assertOk()
             ->assertJsonPath('event.eo_fee', '5000000.00')
-            ->assertJsonPath('event.quotation_total', 40000000);
+            ->assertJsonPath('event.quotation_total', 35000000);
 
-        // Klien menyetujui penawaran -> agreed_price 40jt, DP 12jt, Pelunasan 28jt
+        // Klien menyetujui penawaran -> agreed_price 35jt, DP 10.5jt, Pelunasan 24.5jt
         $this->actingAs($this->client1, 'sanctum')
             ->postJson("/api/client/events/{$event->id}/approve-quotation", [
                 'terms_accepted' => true,
@@ -255,17 +255,17 @@ class ClientQuotationTest extends TestCase
             ->assertOk();
 
         $event->refresh();
-        $this->assertEquals(40000000, (float) $event->agreed_price);
+        $this->assertEquals(35000000, (float) $event->agreed_price);
 
         $this->assertDatabaseHas('payments', [
             'event_id' => $event->id,
             'payment_type' => 'dp',
-            'nominal' => 12000000,
+            'nominal' => 10500000,
         ]);
         $this->assertDatabaseHas('payments', [
             'event_id' => $event->id,
             'payment_type' => 'pelunasan',
-            'nominal' => 28000000,
+            'nominal' => 24500000,
         ]);
     }
 }

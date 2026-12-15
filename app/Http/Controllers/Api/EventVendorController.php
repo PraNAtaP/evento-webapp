@@ -42,12 +42,12 @@ class EventVendorController extends Controller
                 $package = VendorPackage::query()->findOrFail($request->validated('package_id'));
 
                 return $lockedEvent->vendorAssignments()->create([
-                    // vendor_id diturunkan dari paket, bukan dari input klien
+                    // vendor_id dan locked_price diturunkan langsung dari paket vendor, tidak dapat diubah EO
                     'vendor_id' => $package->vendor_id,
                     'package_id' => $package->id,
                     'package_name' => $package->package_name,
                     'package_price' => $package->price,
-                    'locked_price' => $request->validated('price') ?? $package->price,
+                    'locked_price' => $package->price,
                     'notes' => $request->validated('notes'),
                 ]);
             });

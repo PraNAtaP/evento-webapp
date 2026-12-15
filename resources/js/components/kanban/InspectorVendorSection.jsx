@@ -23,11 +23,10 @@ function VendorRow({ row, canManage, isConfirming, isRemoving, error, onAskRemov
     const isPayoutPending = isAccepted && row.payout_status !== "paid";
 
     return (
-        <li className={`rounded-xl border p-3.5 transition-colors ${
-            isPayoutPending 
-                ? "border-amber-300 bg-amber-50/25 shadow-2xs" 
-                : "border-[#E8E2D7] bg-white"
-        }`}>
+        <li className={`rounded-xl border p-3.5 transition-colors ${isPayoutPending
+            ? "border-amber-300 bg-amber-50/25 shadow-2xs"
+            : "border-[#E8E2D7] bg-white"
+            }`}>
             <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-[#738075]">
@@ -66,14 +65,12 @@ function VendorRow({ row, canManage, isConfirming, isRemoving, error, onAskRemov
             )}
 
             {isAccepted && (
-                <div className={`mt-3 pt-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-                    isPayoutPending ? "border-amber-200" : "border-[#E8E2D7]"
-                }`}>
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
-                        row.payout_status === 'paid' 
-                            ? 'bg-emerald-100 text-emerald-900 border-emerald-300' 
-                            : 'bg-amber-100 text-amber-950 border-amber-300'
+                <div className={`mt-3 pt-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${isPayoutPending ? "border-amber-200" : "border-[#E8E2D7]"
                     }`}>
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border ${row.payout_status === 'paid'
+                        ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                        : 'bg-amber-100 text-amber-950 border-amber-300'
+                        }`}>
                         {row.payout_status === 'paid' ? (
                             <>
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
@@ -86,15 +83,14 @@ function VendorRow({ row, canManage, isConfirming, isRemoving, error, onAskRemov
                             </>
                         )}
                     </span>
-                    
+
                     <button
                         type="button"
                         onClick={() => onOpenPayout && onOpenPayout(row.id)}
-                        className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition cursor-pointer shadow-2xs ${
-                            row.payout_status === 'paid'
-                                ? 'bg-[#FAF6F0] hover:bg-[#F2ECE3] text-[#2F3931] border border-[#E8E2D7]'
-                                : 'bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs'
-                        }`}
+                        className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition cursor-pointer shadow-2xs ${row.payout_status === 'paid'
+                            ? 'bg-[#FAF6F0] hover:bg-[#F2ECE3] text-[#2F3931] border border-[#E8E2D7]'
+                            : 'bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs'
+                            }`}
                     >
                         {row.payout_status === 'paid' ? (
                             <>
@@ -160,8 +156,8 @@ function VendorRow({ row, canManage, isConfirming, isRemoving, error, onAskRemov
 
 /**
  * Section Vendor pada Board Inspector.
- * Tambah/hapus dan kirim penawaran hanya tersedia bila `event.can_manage_vendors`; selain itu daftar read-only.
- * Harga tidak dapat diedit setelah ditambahkan: untuk mengubahnya, hapus lalu tambah ulang.
+ * Tambah/hapus, pengaturan Biaya Jasa EO, dan kirim penawaran hanya tersedia bila `event.can_manage_vendors`; selain itu read-only.
+ * Harga paket vendor mengikuti tarif resmi paket dan tidak dapat diubah EO.
  */
 export default function InspectorVendorSection({ event, onChanged, onPickerToggle, onQuotationSent }) {
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -370,7 +366,7 @@ export default function InspectorVendorSection({ event, onChanged, onPickerToggl
                 <form onSubmit={handleSaveEoFee} className="mt-3 rounded-xl border border-[#E8E2D7] bg-[#FAF6F0]/70 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                         <label htmlFor={`eo-fee-input-${event.id}`} className="text-xs font-bold text-[#2F3931]">
-                            Biaya Jasa EO (Per Acara)
+                            Biaya Layanan EO
                         </label>
                         <span className="text-[11px] text-[#738075]">Wajib &gt; Rp 0</span>
                     </div>
@@ -443,11 +439,10 @@ export default function InspectorVendorSection({ event, onChanged, onPickerToggl
                         type="button"
                         disabled={!event.can_send_quotation}
                         onClick={handleOpenSendModal}
-                        className={`w-full py-2.5 px-4 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 ${
-                            event.can_send_quotation
-                                ? "bg-[#657166] hover:bg-[#556056] text-white"
-                                : "bg-[#FAF6F0] text-[#738075] cursor-not-allowed border border-[#E8E2D7]"
-                        }`}
+                        className={`w-full py-2.5 px-4 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 ${event.can_send_quotation
+                            ? "bg-[#657166] hover:bg-[#556056] text-white"
+                            : "bg-[#FAF6F0] text-[#738075] cursor-not-allowed border border-[#E8E2D7]"
+                            }`}
                     >
                         Kirim penawaran ke klien
                     </button>

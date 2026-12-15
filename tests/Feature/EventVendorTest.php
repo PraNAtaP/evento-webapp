@@ -84,38 +84,30 @@ class EventVendorTest extends TestCase
         ]);
     }
 
-    public function test_custom_price_above_package_is_stored_while_package_price_snapshot_stays(): void
+    public function test_custom_price_input_is_ignored_and_locked_price_always_matches_package_price(): void
     {
         $event = $this->draftingEvent();
 
-        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 27500000, 'notes' => 'Penyesuaian di atas paket'])
+        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 99999999, 'notes' => 'Catatan EO'])
             ->assertCreated()
-            ->assertJsonPath('data.price', 27500000)
+            ->assertJsonPath('data.price', 25000000)
             ->assertJsonPath('data.package_price', 25000000)
-            ->assertJsonPath('data.notes', 'Penyesuaian di atas paket');
+            ->assertJsonPath('data.notes', 'Catatan EO');
 
         $assignment = EventVendorAssignment::firstOrFail();
-        $this->assertEquals(27500000, (float) $assignment->locked_price);
+        $this->assertEquals(25000000, (float) $assignment->locked_price);
         $this->assertEquals(25000000, (float) $assignment->package_price);
         $this->assertEquals(25000000, $assignment->getVendorHonorAmount());
     }
 
-    public function test_price_zero_and_below_package_price_are_rejected(): void
+    public function test_package_with_zero_price_is_rejected(): void
     {
         $event = $this->draftingEvent();
-
-        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 0])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['price']);
-
-        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 22500000])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['price']);
-
         $zeroPackage = VendorPackage::factory()->for($this->vendor)->create(['price' => 0]);
+
         $this->addVendor($event, ['package_id' => $zeroPackage->id])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['price']);
+            ->assertJsonValidationErrors(['package_id']);
 
         $this->assertSame(0, EventVendorAssignment::count());
     }
@@ -137,11 +129,11 @@ class EventVendorTest extends TestCase
 
         $this->assertSame(0.0, (float) $this->inspect($event)['vendors_total']);
 
-        $this->addVendor($event, ['package_id' => $this->package->id, 'price' => 27500000])->assertCreated();
+        $this->addVendor($event, ['package_id' => $this->package->id])->assertCreated();
         $this->addVendor($event, ['package_id' => $second->id])->assertCreated();
 
         $data = $this->inspect($event);
-        $this->assertEquals(32500000, $data['vendors_total']);
+        $this->assertEquals(30000000, $data['vendors_total']);
         $this->assertCount(2, $data['vendors']);
     }
 
@@ -298,8 +290,6 @@ class EventVendorTest extends TestCase
         return [
             'tanpa paket' => [[], 'package_id'],
             'paket tidak ada' => [['package_id' => 999999], 'package_id'],
-            'harga negatif' => [['price' => -1], 'price'],
-            'harga bukan angka' => [['price' => 'abc'], 'price'],
             'catatan terlalu panjang' => [['notes' => str_repeat('a', 501)], 'notes'],
         ];
     }
@@ -583,7 +573,7 @@ class EventVendorTest extends TestCase
         $event = $this->draftingEvent();
         EventVendorAssignment::factory()->for($event)->accepted()->create([
             'package_price' => 25000000,
-            'locked_price' => 27500000,
+            'locked_price' => 25000000,
         ]);
 
         // Awalnya eo_fee = 0 -> muncul blocker dan can_send_quotation false
@@ -602,13 +592,13 @@ class EventVendorTest extends TestCase
             ->patchJson("/api/events/{$event->id}/eo-fee", ['eo_fee' => 4500000])
             ->assertForbidden();
 
-        // EO mengisi Biaya Jasa EO valid -> quotation_total = 27.5jt + 4.5jt = 32jt
+        // EO mengisi Biaya Jasa EO valid -> quotation_total = 25jt + 4.5jt = 29.5jt
         $this->actingAs($this->eo, 'sanctum')
             ->patchJson("/api/events/{$event->id}/eo-fee", ['eo_fee' => 4500000])
             ->assertOk()
             ->assertJsonPath('data.eo_fee', 4500000)
-            ->assertJsonPath('data.vendors_total', 27500000)
-            ->assertJsonPath('data.quotation_total', 32000000)
+            ->assertJsonPath('data.vendors_total', 25000000)
+            ->assertJsonPath('data.quotation_total', 29500000)
             ->assertJsonPath('data.can_send_quotation', true);
     }
 

@@ -5,7 +5,6 @@ import {
     extractFieldErrors,
     formatVendorCategory,
     getInitials,
-    parsePriceInput,
 } from "../../utils/vendorHelpers";
 
 const TITLE_ID = "vendor-picker-title";
@@ -15,7 +14,7 @@ const FOCUSABLE_SELECTOR =
 const STEP_TITLES = {
     vendors: "Pilih vendor",
     packages: "Pilih paket",
-    form: "Harga & catatan",
+    form: "Konfirmasi & catatan",
 };
 
 function Avatar({ name, imageUrl }) {
@@ -355,30 +354,25 @@ function PackageStep({ eventId, vendor, active, onSelect, onBack }) {
 }
 
 function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
-    const [price, setPrice] = useState("");
     const [notes, setNotes] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState({});
 
-    // Isi ulang form dari harga paket tiap kali paket yang dipilih berganti
+    // Reset catatan dan error tiap kali paket yang dipilih berganti
     useEffect(() => {
-        setPrice(pkg ? String(pkg.price) : "");
         setNotes("");
         setErrors({});
     }, [pkg]);
+
+    const packagePrice = Number(pkg?.price ?? 0);
+    const isInvalidPackagePrice = Boolean(pkg) && (!Number.isFinite(packagePrice) || packagePrice <= 0);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!pkg || submitting) return;
 
-        const packagePrice = Number(pkg.price ?? 0);
-        const parsed = parsePriceInput(price, packagePrice > 0 ? packagePrice : 1);
-        if (parsed.error) {
-            setErrors({ price: parsed.error });
-            return;
-        }
-        if (parsed.value === null && packagePrice <= 0) {
-            setErrors({ price: "Harga harus lebih dari Rp 0." });
+        if (isInvalidPackagePrice) {
+            setErrors({ package_id: "Harga paket vendor harus lebih dari Rp 0." });
             return;
         }
 
@@ -388,7 +382,6 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
         try {
             await api.post(`/events/${eventId}/vendors`, {
                 package_id: pkg.id,
-                price: parsed.value ?? packagePrice,
                 notes: notes.trim() === "" ? null : notes.trim(),
             });
             await onAdded();
@@ -416,37 +409,23 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
 
             {pkg && vendor && (
                 <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
                         <p className="text-xs text-slate-500">{vendor.business_name}</p>
                         <p className="text-sm font-bold text-slate-900 break-words">{pkg.package_name}</p>
-                        <p className="text-xs text-slate-500">Harga paket {formatRupiah(pkg.price)}</p>
+                        <div className="pt-1.5 mt-1.5 border-t border-slate-200/80 flex items-baseline justify-between gap-2">
+                            <span className="text-xs text-slate-500">Harga paket vendor</span>
+                            <span className="text-sm font-extrabold text-slate-900">{formatRupiah(pkg.price)}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                            Harga mengikuti tarif resmi paket vendor dan tidak dapat diubah. Biaya jasa EO diatur terpisah per acara.
+                        </p>
                     </div>
 
-                    <div>
-                        <label htmlFor="vendor-price" className="block text-xs font-semibold text-slate-700">
-                            Harga untuk acara ini (Rp)
-                        </label>
-                        <input
-                            id="vendor-price"
-                            type="number"
-                            inputMode="decimal"
-                            min={Number(pkg.price) > 0 ? Number(pkg.price) : 1}
-                            step="any"
-                            value={price}
-                            onChange={(e) => setPrice(e.target.value)}
-                            aria-invalid={Boolean(errors.price)}
-                            aria-describedby={errors.price ? "vendor-price-error" : "vendor-price-hint"}
-                            className="mt-1 w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                        />
-                        <p id="vendor-price-hint" className="mt-1 text-[11px] text-slate-500">
-                            Minimal sama dengan harga paket ({formatRupiah(pkg.price)}) atau disesuaikan ke atas, dan tidak boleh Rp 0.
+                    {isInvalidPackagePrice && (
+                        <p role="alert" className="text-xs text-rose-600 font-medium">
+                            Paket ini memiliki harga Rp 0 sehingga tidak dapat ditambahkan ke acara.
                         </p>
-                        {errors.price && (
-                            <p id="vendor-price-error" role="alert" className="mt-1 text-xs text-rose-600">
-                                {errors.price}
-                            </p>
-                        )}
-                    </div>
+                    )}
 
                     <div>
                         <label htmlFor="vendor-notes" className="block text-xs font-semibold text-slate-700">
@@ -474,8 +453,7 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
                     </div>
 
                     <p className="text-[11px] text-slate-400">
-                        Vendor langsung menerima tawaran ini di dashboard-nya. Harga tidak dapat diubah setelah
-                        ditambahkan; untuk mengubahnya, hapus lalu tambahkan ulang.
+                        Vendor langsung menerima tawaran ini di dashboard-nya sesuai tarif paket resmi.
                     </p>
 
                     {(errors.package_id || errors.event || errors.form) && (
@@ -486,7 +464,7 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
 
                     <button
                         type="submit"
-                        disabled={submitting}
+                        disabled={submitting || isInvalidPackagePrice}
                         className="w-full px-4 py-2.5 bg-[#2F3931] hover:bg-[#2F3931]/90 text-white font-semibold text-sm rounded-xl shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                     >
                         {submitting ? "Menyimpan..." : "Simpan"}
