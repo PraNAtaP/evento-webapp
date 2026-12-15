@@ -811,4 +811,59 @@ class EventVendorTest extends TestCase
             );
         }
     }
+
+    /**
+     * Regresi BUG046: penawaran bernilai Rp 0 (paket/assignment Rp 0 atau tanpa Biaya Jasa EO)
+     * tidak dapat dikirim ke klien, sedangkan penawaran dengan total valid dapat diteruskan
+     * dan tampil pada portal klien.
+     */
+    public function test_bug046_zero_total_quotation_cannot_be_sent_while_valid_quotation_succeeds(): void
+    {
+        $client = User::factory()->client()->create();
+        $event = $this->draftingEvent([
+            'client_id' => $client->id,
+            'eo_fee' => 0,
+        ]);
+
+        // 1. Paket bernilai Rp 0 ditolak saat assign vendor
+        $zeroPackage = VendorPackage::factory()->for($this->vendor)->create(['price' => 0]);
+        $this->addVendor($event, ['package_id' => $zeroPackage->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['package_id']);
+
+        // 2. Event tanpa vendor maupun tanpa Biaya Jasa EO (total Rp 0) tidak bisa dikirim
+        $this->actingAs($this->eo, 'sanctum')
+            ->postJson("/api/events/{$event->id}/send-quotation")
+            ->assertUnprocessable();
+        $this->assertSame('drafting_quotation', $event->fresh()->kanban_status);
+
+        // 3. Assign paket valid (Rp 25.000.000) & vendor menerima tawaran, tetapi eo_fee masih 0 -> tetap ditolak
+        $this->addVendor($event, ['package_id' => $this->package->id])->assertCreated();
+        $assignment = EventVendorAssignment::query()->where('event_id', $event->id)->firstOrFail();
+        $assignment->update(['eo_offer_status' => 'accepted']);
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->postJson("/api/events/{$event->id}/send-quotation")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['eo_fee']);
+        $this->assertSame('drafting_quotation', $event->fresh()->kanban_status);
+
+        // 4. Atur Biaya Jasa EO valid (Rp 5.000.000) -> kirim penawaran berhasil -> total Rp 30.000.000 tampil di klien
+        $this->actingAs($this->eo, 'sanctum')
+            ->patchJson("/api/events/{$event->id}/eo-fee", ['eo_fee' => 5000000])
+            ->assertOk()
+            ->assertJsonPath('data.quotation_total', 30000000);
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->postJson("/api/events/{$event->id}/send-quotation", ['dp_percentage' => 30])
+            ->assertOk()
+            ->assertJsonPath('event.kanban_status', 'client_review');
+
+        $this->actingAs($client, 'sanctum')
+            ->getJson("/api/client/events/{$event->id}")
+            ->assertOk()
+            ->assertJsonPath('event.kanban_status', 'client_review')
+            ->assertJsonPath('event.eo_fee', '5000000.00')
+            ->assertJsonPath('event.quotation_total', 30000000);
+    }
 }

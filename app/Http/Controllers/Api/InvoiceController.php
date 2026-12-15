@@ -24,7 +24,7 @@ class InvoiceController extends Controller
     private function getCompanyProfile(): array
     {
         return [
-            'name' => config('app.name', 'EVENTO').' Event Management',
+            'name' => config('app.name', 'EVENTO') . ' Event Management',
             'legal_name' => 'PT EVENTO KREASI NUSANTARA',
             'address' => 'Gedung Graha Evento Lt. 5, Jl. Rasuna Said Kav. B-12, Jakarta Selatan 12920',
             'phone' => '+62 21 5550 8899 / +62 812 8899 7700',
@@ -54,7 +54,7 @@ class InvoiceController extends Controller
 
         // Autorisasi: Hanya klien pemilik dan EO yang dapat melihat invoice
         if (
-            ! in_array($user->role, ['client', 'eo'], true) ||
+            !in_array($user->role, ['client', 'eo'], true) ||
             ($user->role === 'client' && $payment->event->client_id !== $user->id)
         ) {
             return response()->json([
@@ -64,7 +64,7 @@ class InvoiceController extends Controller
 
         $payment->load([
             'event.client:id,name,email',
-            'event.vendorAssignments' => fn ($q) => $q->where('eo_offer_status', '!=', 'rejected')->with('vendor:id,business_name,category'),
+            'event.vendorAssignments' => fn($q) => $q->where('eo_offer_status', '!=', 'rejected')->with('vendor:id,business_name,category'),
             'verifiedBy:id,name',
         ]);
 
@@ -75,7 +75,7 @@ class InvoiceController extends Controller
         $totalPaid = (float) $event->payments()->where('status', 'paid')->sum('nominal');
         $remainingBalance = max(0.0, $totalAgreed - $totalPaid);
 
-        $items = $event->vendorAssignments->map(fn ($assignment) => [
+        $items = $event->vendorAssignments->map(fn($assignment) => [
             'category' => ucfirst($assignment->vendor->category ?? 'Layanan'),
             'vendor_name' => $assignment->vendor->business_name ?? 'Mitra Vendor',
             'package_name' => $assignment->package_name ?? 'Paket Layanan',
@@ -86,7 +86,7 @@ class InvoiceController extends Controller
         if ($eoFee > 0) {
             $items[] = [
                 'category' => 'Jasa Event Organizer',
-                'vendor_name' => config('app.name', 'EVENTO').' Event Management',
+                'vendor_name' => config('app.name', 'EVENTO') . ' Event Management',
                 'package_name' => 'Biaya Jasa Pengelolaan & Koordinasi Acara (EO)',
                 'price' => $eoFee,
                 'is_eo_fee' => true,
@@ -157,7 +157,7 @@ class InvoiceController extends Controller
 
         // Autorisasi: Hanya vendor pemilik atau EO yang dapat melihat
         if (
-            ! in_array($user->role, ['vendor', 'eo'], true) ||
+            !in_array($user->role, ['vendor', 'eo'], true) ||
             ($user->role === 'vendor' && $assignment->vendor->user_id !== $user->id)
         ) {
             return response()->json([
@@ -248,7 +248,7 @@ class InvoiceController extends Controller
             'proof.max' => 'Ukuran bukti transfer maksimal 3 MB.',
         ]);
 
-        $nominal = ! empty($validated['nominal'])
+        $nominal = !empty($validated['nominal'])
             ? (float) $validated['nominal']
             : $assignment->getVendorHonorAmount();
 
@@ -286,12 +286,12 @@ class InvoiceController extends Controller
             try {
                 Mail::to($vendorEmail)->send(new VendorPayoutMail($assignment, $assignment->vendor, $assignment->event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email VendorPayoutMail ke {$vendorEmail}: ".$e->getMessage());
+                Log::warning("Gagal mengirim email VendorPayoutMail ke {$vendorEmail}: " . $e->getMessage());
             }
         }
 
         return response()->json([
-            'message' => "Honorarium untuk {$assignment->vendor->business_name} sebesar Rp ".number_format($nominal, 0, ',', '.').' berhasil dicatat LUNAS.',
+            'message' => "Honorarium untuk {$assignment->vendor->business_name} sebesar Rp " . number_format($nominal, 0, ',', '.') . ' berhasil dicatat LUNAS.',
             'data' => $assignment->fresh(['vendor', 'event']),
         ]);
     }
@@ -302,7 +302,7 @@ class InvoiceController extends Controller
     public function updateVendorBankAccount(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (! $vendor) {
+        if (!$vendor) {
             return response()->json(['message' => 'Profil vendor tidak ditemukan.'], 404);
         }
 

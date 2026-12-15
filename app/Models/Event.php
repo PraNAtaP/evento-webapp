@@ -121,8 +121,8 @@ class Event extends Model
     protected function status(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->kanban_status,
-            set: fn ($value) => ['kanban_status' => $value]
+            get: fn() => $this->kanban_status,
+            set: fn($value) => ['kanban_status' => $value]
         );
     }
 
@@ -132,8 +132,8 @@ class Event extends Model
     protected function budget(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->estimated_budget,
-            set: fn ($value) => ['estimated_budget' => $value]
+            get: fn() => $this->estimated_budget,
+            set: fn($value) => ['estimated_budget' => $value]
         );
     }
 
@@ -221,7 +221,7 @@ class Event extends Model
      */
     public static function getMinBookingDays(?string $category): int
     {
-        if (! $category) {
+        if (!$category) {
             return 0;
         }
 
@@ -291,12 +291,12 @@ class Event extends Model
 
         $blockers = [];
 
-        $hasAccepted = $assignments->contains(fn ($a) => $a->eo_offer_status === 'accepted');
-        if (! $hasAccepted) {
+        $hasAccepted = $assignments->contains(fn($a) => $a->eo_offer_status === 'accepted');
+        if (!$hasAccepted) {
             $blockers[] = 'Belum ada vendor yang menerima tawaran.';
         }
 
-        $pendingCount = $assignments->filter(fn ($a) => $a->eo_offer_status === 'pending')->count();
+        $pendingCount = $assignments->filter(fn($a) => $a->eo_offer_status === 'pending')->count();
         if ($pendingCount > 0) {
             $blockers[] = $pendingCount === 1
                 ? '1 vendor belum merespons tawaran.'

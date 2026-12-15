@@ -12,7 +12,8 @@ class KanbanController extends Controller
 {
     public function __construct(
         protected KanbanTransitionService $transitionService
-    ) {}
+    ) {
+    }
 
     /**
      * Mengambil seluruh data event untuk papan Kanban internal EO.

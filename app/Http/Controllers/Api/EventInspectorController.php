@@ -26,7 +26,7 @@ class EventInspectorController extends Controller
     {
         $event->load([
             'client:id,name',
-            'vendorAssignments' => fn ($query) => $query->orderBy('id'),
+            'vendorAssignments' => fn($query) => $query->orderBy('id'),
             'vendorAssignments.vendor:id,business_name,category',
         ]);
 
@@ -52,7 +52,7 @@ class EventInspectorController extends Controller
 
         $event->load([
             'client:id,name,email',
-            'vendorAssignments' => fn ($query) => $query->orderBy('id'),
+            'vendorAssignments' => fn($query) => $query->orderBy('id'),
             'vendorAssignments.package:id,vendor_id,package_name,price',
             'vendorAssignments.vendor:id,business_name,category',
             'payments',
@@ -82,7 +82,7 @@ class EventInspectorController extends Controller
         $updatedEvent = DB::transaction(function () use ($event, $validated): Event {
             $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
 
-            if (! $lockedEvent->canManageVendors()) {
+            if (!$lockedEvent->canManageVendors()) {
                 throw ValidationException::withMessages([
                     'event' => ['Biaya jasa EO hanya dapat diubah saat acara berada di tahap Penyusunan Penawaran.'],
                 ]);
@@ -94,7 +94,7 @@ class EventInspectorController extends Controller
 
             return $lockedEvent->fresh([
                 'client:id,name',
-                'vendorAssignments' => fn ($query) => $query->orderBy('id'),
+                'vendorAssignments' => fn($query) => $query->orderBy('id'),
                 'vendorAssignments.vendor:id,business_name,category',
             ]);
         });
@@ -145,7 +145,7 @@ class EventInspectorController extends Controller
 
         $event->load([
             'client:id,name,email',
-            'vendorAssignments' => fn ($query) => $query->orderBy('id'),
+            'vendorAssignments' => fn($query) => $query->orderBy('id'),
             'vendorAssignments.package:id,vendor_id,package_name,price',
             'vendorAssignments.vendor:id,business_name,category',
             'payments',
