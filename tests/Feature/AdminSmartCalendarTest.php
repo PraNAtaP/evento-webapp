@@ -210,4 +210,60 @@ class AdminSmartCalendarTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['event_date']);
     }
+
+    public function test_eo_manual_booking_syncs_with_orders_and_frees_calendar_date_after_eo_cancellation(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $bookingDate = $this->futureDate(25);
+
+        $created = $this->actingAs($eo, 'sanctum')
+            ->postJson('/api/admin/smart-calendar/bookings', [
+                'manual_client_name' => 'PT Nusantara Jaya',
+                'manual_client_contact' => '081299998888',
+                'event_name' => 'Rapat Tahunan Manual',
+                'category' => 'seminar',
+                'guest_count' => 120,
+                'budget' => 45000000,
+                'has_own_venue' => false,
+                'event_date' => $bookingDate,
+            ])
+            ->assertCreated();
+
+        $eventId = $created->json('event.id');
+
+        // Pesanan manual harus muncul di daftar pesanan masuk EO
+        $orderIds = collect(
+            $this->actingAs($eo, 'sanctum')
+                ->getJson('/api/admin/orders?status=request')
+                ->assertOk()
+                ->json('data')
+        )->pluck('id')->all();
+
+        $this->assertContains($eventId, $orderIds);
+
+        // Tanggal terisi di Smart Calendar EO
+        $beforeCancel = $this->actingAs($eo, 'sanctum')
+            ->getJson('/api/admin/smart-calendar')
+            ->assertOk();
+        $this->assertContains($bookingDate, $beforeCancel->json('booked_dates'));
+
+        // Batalkan acara oleh EO dengan alasan valid
+        $this->actingAs($eo, 'sanctum')
+            ->postJson("/api/events/{$eventId}/cancel", [
+                'reason' => 'Klien membatalkan jadwal rapat secara mendadak.',
+            ])
+            ->assertOk();
+
+        // Tanggal harus bebas kembali di Smart Calendar dan detail acara berstatus cancelled
+        $afterCancel = $this->actingAs($eo, 'sanctum')
+            ->getJson('/api/admin/smart-calendar')
+            ->assertOk();
+        $this->assertNotContains($bookingDate, $afterCancel->json('booked_dates'));
+
+        $this->actingAs($eo, 'sanctum')
+            ->getJson("/api/events/{$eventId}")
+            ->assertOk()
+            ->assertJsonPath('data.kanban_status', 'cancelled')
+            ->assertJsonPath('data.cancellation_reason', 'Klien membatalkan jadwal rapat secara mendadak.');
+    }
 }
