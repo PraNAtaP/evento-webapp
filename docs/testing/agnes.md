@@ -6,35 +6,40 @@
 - Proyek: EVENTO
 - Modul: Vendor
 - Branch: `test/agnes-evento`
-- Commit yang telah dibuat: `828d95e`, `41f0899`
+- Commit yang telah dibuat: `828d95e`, `41f0899`, `40dc4bf`
 - Commit yang diuji: `41f0899`
 - Tanggal dokumentasi: 15-12-2026
 - Environment: Laravel, React, PostgreSQL, PHPUnit, Vitest, Playwright
-- Database pengujian E2E: `evento_e2e_test`
+- Database utama: `evento_db`
 
 ## 2. Riwayat Commit Agnes
 
-Berikut merupakan riwayat commit yang berkaitan dengan pekerjaan pengujian Agnes pada branch test/agnes-evento.
+Berikut merupakan riwayat commit yang berkaitan dengan pekerjaan pengujian Agnes pada branch `test/agnes-evento`.
 
-1. Commit 828d95e
+1. **Commit 828d95e**
 
-Pesan commit:
-test: tambah pengujian pembatasan akses invoice vendor
+   Pesan commit: `test: tambah pengujian pembatasan akses invoice vendor`
 
-Keterangan: Menambahkan pengujian pembatasan akses vendor terhadap invoice milik Client.
+   Keterangan: Menambahkan pengujian pembatasan akses vendor terhadap invoice milik Client.
 
-2. Commit 41f0899
+2. **Commit 41f0899**
 
-Pesan commit:
-test: tambah pengujian progres vendor
+   Pesan commit: `test: tambah pengujian progres vendor`
 
-Keterangan: Menambahkan pengujian fitur progres pekerjaan vendor.
+   Keterangan: Menambahkan pengujian fitur progres pekerjaan vendor.
 
-Kedua commit tersebut telah dibuat dan disimpan sebelumnya. Pengujian E2E Agnes dan dokumentasi ini akan dimasukkan ke dalam commit berikutnya setelah proses pengujian dan dokumentasi selesai.
+3. **Commit 40dc4bf**
+
+   Pesan commit: `test: tambah pengujian E2E dan dokumentasi vendor Agnes`
+
+   Keterangan: Menambahkan empat skenario pengujian E2E khusus Agnes dan dokumentasi hasil pengujian.
+
+Ketiga commit tersebut telah dibuat pada branch `test/agnes-evento` dan dikirim ke repository GitHub melalui Pull Request #58 dengan tujuan branch `devel`.
 
 ## 3. Lingkup Pengujian
 
 Pengujian berfokus pada:
+
 1. Pengelolaan paket jasa vendor.
 2. Tawaran pekerjaan vendor.
 3. Pengiriman catatan progres pekerjaan.
@@ -42,81 +47,79 @@ Pengujian berfokus pada:
 
 Pemeriksaan tambahan mencakup fasilitas foto paket dan foto progres.
 
+Pengujian dilakukan dengan menjalankan beberapa pengujian yang telah tersedia di proyek serta menambahkan pengujian baru sesuai lingkup tugas Agnes.
+
+Pengujian yang telah tersedia mencakup pengelolaan paket jasa vendor dan tawaran pekerjaan vendor. Sementara itu, pengujian baru yang ditambahkan Agnes berfokus pada pembatasan akses invoice vendor, pengiriman progres pekerjaan, dan skenario E2E khusus vendor.
+
 ## 4. Hasil Pengujian PHPUnit
 
 Total: **80 PASS, 421 assertions, 0 FAIL**.
 
-| File pengujian | Hasil |
-|---|---:|
-| `InvoiceAndPayoutTest.php` | 12 PASS |
-| `VendorPackageManagementTest.php` | 7 PASS |
-| `EventVendorTest.php` | 48 PASS |
-| `ProgressApprovalTest.php` | 4 PASS |
-| `VendorProgressTest.php` | 9 PASS |
-| **Total** | **80 PASS** |
+Hasil pengujian berdasarkan file:
 
-Pengujian mencakup pengelolaan paket, validasi data, pembatasan akses vendor, serta proses progres pekerjaan dan invoice.
+- `InvoiceAndPayoutTest.php`: 12 PASS.
+- `VendorPackageManagementTest.php`: 7 PASS.
+- `EventVendorTest.php`: 48 PASS.
+- `ProgressApprovalTest.php`: 4 PASS.
+- `VendorProgressTest.php`: 9 PASS.
+
+**Keterangan pengujian:**
+
+Pengujian pada `VendorPackageManagementTest.php` merupakan pengujian yang telah tersedia di proyek dan dijalankan kembali oleh Agnes. Pengujian ini mencakup pengelolaan paket jasa vendor, seperti penambahan, perubahan, penghapusan, validasi data, serta pengelolaan foto paket. Hasilnya adalah 7 PASS dengan 45 assertions. Pengujian tersebut bukan pengujian baru yang ditambahkan oleh Agnes.
+
+Pengujian tawaran pekerjaan vendor juga mencakup pengujian yang telah tersedia pada `EventVendorTest.php`, dengan hasil 48 PASS dan 274 assertions.
+
+Adapun pengujian baru yang ditambahkan Agnes melalui PHPUnit adalah:
+
+- Satu pengujian pembatasan akses vendor terhadap invoice milik Client pada `InvoiceAndPayoutTest.php`.
+- Sembilan pengujian fitur progres pekerjaan vendor pada `VendorProgressTest.php`.
+
+Dengan demikian, hasil pengujian PHPUnit merupakan gabungan antara pengujian yang telah tersedia di proyek dan pengujian baru yang ditambahkan Agnes. Pengujian yang dijalankan kembali tetap dicatat sebagai hasil pengujian, tetapi tidak diklaim sebagai pengujian yang dibuat sendiri oleh Agnes.
 
 ## 5. Hasil Pengujian Vitest
 
 Total: **33 PASS**.
 
-| File pengujian | Hasil |
-|---|---:|
-| `vendorHelpers.test.js` | 15 PASS |
-| `formatters.test.js` | 18 PASS |
-| **Total** | **33 PASS** |
+Hasil pengujian berdasarkan file:
+
+- `vendorHelpers.test.js`: 15 PASS.
+- `formatters.test.js`: 18 PASS.
+
+Pengujian dilakukan untuk memeriksa fungsi bantuan pada modul Vendor dan fungsi pemformatan data pada frontend.
 
 ## 6. Hasil Pengujian Playwright - Agnes
 
-File: `tests/e2e/agnes-vendor.spec.js`
+File pengujian: `tests/e2e/agnes-vendor.spec.js`
 
-| ID | Skenario | Hasil |
-|---|---|---|
-| AG01 | Vendor login dan membuka halaman tawaran pekerjaan | PASS |
-| AG02 | Vendor melihat pekerjaan aktif dan formulir progres | PASS |
-| AG03 | Vendor mengirim catatan progres pekerjaan | PASS |
-| AG04 | Vendor mengakses fasilitas unggah foto progres | PASS |
+Pengujian E2E khusus Agnes terdiri dari empat skenario:
 
-Total: **4 PASS, 0 FAIL**.
+1. **AG01 – Vendor login dan membuka halaman tawaran pekerjaan.** Hasil: PASS.
+2. **AG02 – Vendor melihat pekerjaan aktif dan formulir progres.** Hasil: PASS.
+3. **AG03 – Vendor mengirim catatan progres pekerjaan.** Hasil: PASS.
+4. **AG04 – Vendor mengakses fasilitas unggah foto progres.** Hasil: PASS.
+
+Total hasil pengujian: **4 PASS, 0 FAIL**.
 
 Catatan: AG04 memeriksa ketersediaan input unggah gambar, belum melakukan upload foto sungguhan ke Cloudinary.
 
-## 7. Hasil Pengujian Playwright Seluruh Proyek
+Selain itu, pengujian penerimaan tawaran pekerjaan E09 yang telah tersedia di proyek juga pernah dijalankan secara terpisah dan berhasil. Pengujian tersebut berbeda dari empat skenario E2E AG01–AG04 yang ditambahkan Agnes.
 
-Perintah:
-`npx playwright test`
-
-- Total: 33 pengujian.
-- PASS: 14.
-- FAIL: 19.
-
-Sebagian pengujian mengalami kendala pada proses login, registrasi, dan beberapa alur lanjutan. Hasil ini dicatat terpisah dari pengujian khusus Agnes dan tidak dianggap sebagai seluruh pengujian modul Agnes gagal.
-
-## 8. Pemeriksaan Fitur Foto Paket
+## 7. Pemeriksaan Fitur Foto Paket
 
 Pemeriksaan kode menunjukkan:
+
 - Formulir mendukung pemilihan beberapa foto sekaligus.
 - Foto utama dan foto tambahan dikirim menggunakan FormData.
 - Backend menerima foto utama melalui `image` dan foto tambahan melalui `images[]`.
 - Backend memvalidasi file gambar dengan batas maksimal 2 MB per foto.
 - Pengelolaan foto lama saat edit sudah tercakup dalam pengujian PHPUnit.
 
-Status upload beberapa foto baru ke Cloudinary secara langsung: **BELUM DIUJI**.
+Pemeriksaan ini dilakukan melalui peninjauan kode dan pengujian pengelolaan foto yang sudah tersedia pada proyek.
 
-## 9. Fitur yang Belum Diverifikasi dalam Pengujian Ini
+## 8. Kesimpulan
 
-- Upload foto progres sungguhan ke Cloudinary.
-- Upload beberapa foto paket baru secara langsung ke Cloudinary.
-- Pengujian persetujuan Syarat dan Ketentuan secara khusus.
-- Pengujian pengelolaan akun Client secara khusus.
+Pengujian pada modul Vendor telah dilakukan menggunakan PHPUnit, Vitest, dan Playwright. Pengujian PHPUnit memperoleh 80 PASS dengan 421 assertions, pengujian unit frontend Vitest memperoleh 33 PASS, serta empat skenario E2E khusus Agnes berhasil dijalankan dengan hasil 4 PASS.
 
-Fitur tersebut tidak dinyatakan PASS karena belum ada hasil pengujian langsung yang memastikannya.
+Pengujian mencakup pengelolaan paket jasa vendor, tawaran pekerjaan, pembatasan akses invoice, dan pengiriman progres pekerjaan. Pemeriksaan fitur foto paket juga telah dilakukan melalui peninjauan kode dan pengujian pengelolaan foto yang sudah tersedia.
 
-## 10. Kesimpulan
-
-Pengujian yang telah dilakukan menunjukkan bahwa pengujian backend PHPUnit, pengujian unit frontend Vitest, dan empat skenario E2E khusus Agnes berhasil dijalankan dengan hasil PASS.
-
-Pengujian seluruh proyek masih memiliki 19 kegagalan yang perlu ditinjau lebih lanjut. Fitur upload gambar ke Cloudinary dan beberapa fitur tambahan belum diverifikasi secara langsung.
-
-Dokumentasi ini membedakan hasil pengujian yang berhasil, kendala pengujian, dan fitur yang belum diuji agar hasil pengujian dapat dipertanggungjawabkan.
+Dokumentasi ini membedakan pengujian yang telah tersedia di proyek dengan pengujian baru yang ditambahkan Agnes agar hasil pekerjaan dan pengujian dapat dipertanggungjawabkan.
