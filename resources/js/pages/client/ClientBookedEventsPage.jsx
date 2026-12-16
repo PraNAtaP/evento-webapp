@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
     AlertTriangle,
+    ArrowLeft,
     Coins,
     CheckCircle2,
     Lock,
@@ -13,9 +14,14 @@ import {
     Check,
     ClipboardList,
     Star,
+    Users,
+    Wallet,
+    Building2,
+    Tag,
 } from "lucide-react";
 import api from "../../api/axios";
 import ProgressTimeline from "../../components/client/ProgressTimeline";
+import EventLocationInfo from "../../components/location/EventLocationInfo";
 import PaymentCard from "../../components/payment/PaymentCard";
 import UploadProofForm from "../../components/payment/UploadProofForm";
 import EventDiscussionSection from "../../components/discussion/EventDiscussionSection";
@@ -563,13 +569,23 @@ export default function ClientBookedEventsPage() {
 
     const events = eventsData || [];
 
-    // Pagination lokal jika jumlah acara > 10
-    const perPage = 10;
+    // Pagination lokal jika jumlah acara > 9
+    const perPage = 9;
     const totalPages = Math.ceil(events.length / perPage);
     const displayedEvents = events.slice((page - 1) * perPage, page * perPage);
 
     // Acara yang sedang dipilih/diklik untuk melihat progress & pembayaran
     const activeEvent = events.find((evt) => evt.id === selectedEventId) || null;
+
+    const handleSelectEvent = (eventId) => {
+        setSelectedEventId(eventId);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleBackToList = () => {
+        setSelectedEventId(null);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
 
     const handleUploadSuccess = () => {
         refetch();
@@ -645,126 +661,121 @@ export default function ClientBookedEventsPage() {
 
     return (
         <div className="flex flex-col gap-6 max-w-7xl mx-auto">
-            {/* Header Halaman */}
-            <div>
-                <h1 className="text-xl font-extrabold text-[#2F3931]">
-                    Acara yang Telah Dibooking
-                </h1>
-                <p className="text-xs text-[#738075] mt-0.5">
-                    Pilih salah satu acara Anda untuk melihat progress pelaksanaan dan rincian pembayarannya secara spesifik.
-                </p>
-            </div>
-
-            {/* Layout Dua Kolom: Daftar Acara (Kiri) dan Detail Progress & Pembayaran (Kanan) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Kolom Kiri: Daftar Kartu Acara */}
-                <div className="lg:col-span-5 flex flex-col gap-3">
-                    <div className="flex items-center justify-between pb-1">
-                        <span className="text-xs font-bold text-[#738075] uppercase tracking-wider">
-                            Daftar Acara ({events.length})
-                        </span>
-                        {selectedEventId && (
-                            <button
-                                type="button"
-                                onClick={() => setSelectedEventId(null)}
-                                className="text-[11px] font-semibold text-[#657166] hover:underline cursor-pointer"
-                            >
-                                Tutup Pilihan
-                            </button>
+            {!activeEvent ? (
+                <>
+                    {/* Header Halaman Daftar Acara */}
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                        <div>
+                            <h1 className="text-xl font-extrabold text-[#2F3931]">
+                                Acara yang Telah Dibooking
+                            </h1>
+                            <p className="text-xs text-[#738075] mt-0.5">
+                                Pilih salah satu acara Anda untuk melihat progress pelaksanaan, vendor, pembayaran, dan diskusi secara lengkap.
+                            </p>
+                        </div>
+                        {!isLoading && !isError && (
+                            <span className="self-start sm:self-auto text-xs font-bold text-[#657166] bg-[#FAF6F0] border border-[#E8E2D7] px-3 py-1 rounded-full">
+                                Daftar Acara ({events.length})
+                            </span>
                         )}
                     </div>
 
+                    {/* Grid Kartu Acara */}
                     {isLoading ? (
-                        <div className="bg-white rounded-2xl border border-[#E8E2D7] p-8 text-center">
+                        <div className="bg-white rounded-2xl border border-[#E8E2D7] p-12 text-center shadow-xs">
                             <div className="w-7 h-7 border-3 border-[#657166] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                             <p className="text-xs text-[#738075]">Memuat daftar acara...</p>
                         </div>
                     ) : isError ? (
-                        <div className="bg-white rounded-2xl border border-rose-200 p-6 text-center text-xs text-rose-700">
+                        <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center text-xs text-rose-700 shadow-xs">
                             Gagal memuat acara. Silakan refresh halaman.
                         </div>
                     ) : events.length === 0 ? (
-                        <div className="bg-white rounded-2xl border border-[#E8E2D7] p-8 text-center text-xs text-[#738075]">
+                        <div className="bg-white rounded-2xl border border-[#E8E2D7] p-12 text-center text-xs text-[#738075] shadow-xs">
+                            <div className="w-12 h-12 rounded-2xl bg-[#FAF6F0] flex items-center justify-center mx-auto mb-3 border border-[#E8E2D7] text-[#738075]">
+                                <ClipboardList className="w-6 h-6" />
+                            </div>
                             <p className="font-bold text-[#2F3931] mb-1">Belum ada acara yang diajukan</p>
                             <p className="text-[11px]">Gunakan menu Kalender Booking untuk mengajukan acara baru.</p>
                         </div>
                     ) : (
-                        <div className="flex flex-col gap-3">
-                            {displayedEvents.map((evt) => {
-                                const isSelected = evt.id === selectedEventId;
-                                const statusBadge = getStatusBadge(evt.kanban_status);
-                                const catLabel = CATEGORY_LABELS[evt.category] || evt.category || "Acara";
+                        <>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                                {displayedEvents.map((evt) => {
+                                    const statusBadge = getStatusBadge(evt.kanban_status);
+                                    const catLabel = CATEGORY_LABELS[evt.category] || evt.category || "Acara";
 
-                                return (
-                                    <div
-                                        key={evt.id}
-                                        onClick={() => setSelectedEventId(evt.id)}
-                                        className={`rounded-2xl border p-4 shadow-xs transition-all cursor-pointer text-left relative ${isSelected
-                                            ? "bg-white border-[#657166] ring-2 ring-[#657166]/20 shadow-md"
-                                            : "bg-white border-[#E8E2D7] hover:border-[#CFD8C4] hover:bg-[#FAF6F0]/50"
-                                            }`}
-                                    >
-                                        <div className="flex items-start justify-between gap-2 mb-2">
-                                            <h3 className="text-sm font-extrabold text-[#2F3931] leading-tight">
-                                                {evt.event_name}
-                                            </h3>
-                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${statusBadge.className}`}>
-                                                {statusBadge.label}
-                                            </span>
-                                        </div>
+                                    return (
+                                        <div
+                                            key={evt.id}
+                                            onClick={() => handleSelectEvent(evt.id)}
+                                            className="group rounded-2xl border border-[#E8E2D7] bg-white hover:border-[#657166] hover:shadow-md p-5 shadow-xs transition-all cursor-pointer text-left flex flex-col justify-between h-full"
+                                        >
+                                            <div>
+                                                <div className="flex items-start justify-between gap-2 mb-3">
+                                                    <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-md bg-[#CFD8C4]/40 text-[#2D3A28] border border-[#B6C2AA]">
+                                                        {catLabel}
+                                                    </span>
+                                                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${statusBadge.className}`}>
+                                                        {statusBadge.label}
+                                                    </span>
+                                                </div>
 
-                                        <div className="flex items-center gap-2 text-xs text-[#738075] mb-2">
-                                            <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#CFD8C4]/40 text-[#2D3A28] border border-[#B6C2AA]">
-                                                {catLabel}
-                                            </span>
-                                            <span>&bull;</span>
-                                            <span className="flex items-center gap-1">
-                                                <Calendar className="w-3.5 h-3.5" />
-                                                <span>{formatDateRange(evt)}</span>
-                                            </span>
-                                        </div>
+                                                <h3 className="text-base font-extrabold text-[#2F3931] leading-snug mb-2 group-hover:text-[#1D4A54] transition-colors">
+                                                    {evt.event_name}
+                                                </h3>
 
-                                        {evt.venue && (
-                                            <p className="text-[11px] text-[#738075] truncate mb-2.5 flex items-center gap-1">
-                                                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                                                <span>{evt.venue}</span>
-                                            </p>
-                                        )}
+                                                <div className="flex flex-col gap-1.5 text-xs text-[#738075] mb-3">
+                                                    <span className="flex items-center gap-1.5">
+                                                        <Calendar className="w-3.5 h-3.5 shrink-0 text-[#657166]" />
+                                                        <span>{formatDateRange(evt)}</span>
+                                                    </span>
+                                                    {evt.venue && (
+                                                        <span className="flex items-center gap-1.5 truncate">
+                                                            <MapPin className="w-3.5 h-3.5 shrink-0 text-[#657166]" />
+                                                            <span className="truncate">{evt.venue}</span>
+                                                        </span>
+                                                    )}
+                                                </div>
 
-                                        {evt.kanban_status === "drafting_quotation" && evt.revision_note && (
-                                            <div className="mb-2.5 rounded-lg border border-[#E8E2D7] bg-white px-2.5 py-2 text-black">
-                                                <p className="text-[10px] font-bold uppercase tracking-wider">Revisi Anda sedang diproses EO</p>
-                                                <p className="text-[11px] leading-snug mt-0.5 break-words">{evt.revision_note}</p>
-                                            </div>
-                                        )}
-
-                                        <div className="pt-2.5 border-t border-[#E8E2D7]/70 flex items-center justify-between text-xs">
-                                            <span className="text-[11px] text-[#738075]">
-                                                {evt.agreed_price ? "Total Kontrak:" : "Estimasi Biaya:"}
-                                            </span>
-                                            <span className="font-extrabold text-[#1D4A54]">
-                                                {formatRupiah(
-                                                    evt.agreed_price ||
-                                                    (["client_review", "drafting_quotation"].includes(evt.kanban_status) && evt.quotation_total > 0
-                                                        ? evt.quotation_total
-                                                        : null) ||
-                                                    evt.estimated_budget ||
-                                                    evt.budget
+                                                {evt.kanban_status === "drafting_quotation" && evt.revision_note && (
+                                                    <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[#2F3931]">
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900">Revisi Anda sedang diproses EO</p>
+                                                        <p className="text-[11px] leading-snug mt-0.5 break-words text-amber-950 line-clamp-2">{evt.revision_note}</p>
+                                                    </div>
                                                 )}
-                                            </span>
-                                        </div>
+                                            </div>
 
-                                        <div className="mt-2.5 pt-2 border-t border-[#FAF6F0] flex items-center justify-end text-[11px] font-bold text-[#657166] gap-1">
-                                            <span>{isSelected ? "Sedang Dilihat" : "Klik untuk Lihat Detail"}</span>
-                                            <span>&rarr;</span>
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                                            <div className="pt-3 mt-1 border-t border-[#E8E2D7]/80">
+                                                <div className="flex items-center justify-between text-xs mb-3">
+                                                    <span className="text-[11px] text-[#738075]">
+                                                        {evt.agreed_price ? "Total Kontrak" : "Estimasi Biaya"}
+                                                    </span>
+                                                    <span className="font-extrabold text-[#1D4A54] text-sm">
+                                                        {formatRupiah(
+                                                            evt.agreed_price ||
+                                                            (["client_review", "drafting_quotation"].includes(evt.kanban_status) && evt.quotation_total > 0
+                                                                ? evt.quotation_total
+                                                                : null) ||
+                                                            evt.estimated_budget ||
+                                                            evt.budget
+                                                        )}
+                                                    </span>
+                                                </div>
 
-                            {/* Pagination (Hanya muncul jika total acara > 10) */}
+                                                <div className="w-full py-2 px-3 rounded-xl bg-[#FAF6F0] group-hover:bg-[#657166] text-[#657166] group-hover:text-white border border-[#E8E2D7] group-hover:border-[#657166] transition-colors flex items-center justify-center text-xs font-bold gap-1.5">
+                                                    <span>Klik untuk Lihat Detail</span>
+                                                    <span>&rarr;</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Pagination (Hanya muncul jika total acara > 9) */}
                             {events.length > perPage && (
-                                <div className="p-3 bg-white rounded-2xl border border-[#E8E2D7] flex items-center justify-between text-xs text-[#738075] mt-1 shadow-2xs">
+                                <div className="p-3.5 bg-white rounded-2xl border border-[#E8E2D7] flex flex-wrap items-center justify-between gap-3 text-xs text-[#738075] shadow-2xs">
                                     <span>
                                         Hal <strong>{page}</strong> dari <strong>{totalPages}</strong> ({events.length} acara)
                                     </span>
@@ -773,7 +784,7 @@ export default function ClientBookedEventsPage() {
                                             type="button"
                                             disabled={page <= 1}
                                             onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                                            className="px-2.5 py-1 bg-[#FAF6F0] hover:bg-[#E8E2D7]/50 border border-[#E8E2D7] rounded-lg disabled:opacity-40 font-bold transition cursor-pointer"
+                                            className="px-3 py-1.5 bg-[#FAF6F0] hover:bg-[#E8E2D7]/50 border border-[#E8E2D7] rounded-lg disabled:opacity-40 font-bold transition cursor-pointer"
                                         >
                                             Sebelumnya
                                         </button>
@@ -785,7 +796,7 @@ export default function ClientBookedEventsPage() {
                                                     key={pageNum}
                                                     type="button"
                                                     onClick={() => setPage(pageNum)}
-                                                    className={`w-6 h-6 rounded-md font-bold text-xs transition cursor-pointer ${page === pageNum
+                                                    className={`w-7 h-7 rounded-lg font-bold text-xs transition cursor-pointer ${page === pageNum
                                                         ? "bg-[#657166] text-white"
                                                         : "bg-white border border-[#E8E2D7] text-[#2F3931] hover:bg-[#FAF6F0]"
                                                         }`}
@@ -799,22 +810,35 @@ export default function ClientBookedEventsPage() {
                                             type="button"
                                             disabled={page >= totalPages}
                                             onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-                                            className="px-2.5 py-1 bg-[#FAF6F0] hover:bg-[#E8E2D7]/50 border border-[#E8E2D7] rounded-lg disabled:opacity-40 font-bold transition cursor-pointer"
+                                            className="px-3 py-1.5 bg-[#FAF6F0] hover:bg-[#E8E2D7]/50 border border-[#E8E2D7] rounded-lg disabled:opacity-40 font-bold transition cursor-pointer"
                                         >
                                             Selanjutnya
                                         </button>
                                     </div>
                                 </div>
                             )}
-                        </div>
+                        </>
                     )}
-                </div>
+                </>
+            ) : (
+                /* Tampilan Detail Acara Penuh (Progress, Vendor, Pembayaran, Diskusi) */
+                <div className="max-w-5xl mx-auto w-full flex flex-col gap-6 animate-fadeIn">
+                    {/* Bar Navigasi Kembali ke Daftar Acara */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <button
+                            type="button"
+                            onClick={handleBackToList}
+                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-[#FAF6F0] border border-[#E8E2D7] text-xs font-bold text-[#2F3931] shadow-2xs transition-colors cursor-pointer"
+                        >
+                            <ArrowLeft className="w-4 h-4 text-[#657166]" />
+                            <span>Kembali ke Daftar Acara</span>
+                        </button>
+                        <span className="text-xs text-[#738075]">
+                            Acara Saya <span className="mx-1">/</span> <strong className="text-[#2F3931]">{activeEvent.event_name}</strong>
+                        </span>
+                    </div>
 
-                {/* Kolom Kanan: Rincian Progress & Pembayaran untuk Acara yang Dipilih */}
-                <div className="lg:col-span-7 flex flex-col gap-6">
-                    {activeEvent ? (
-                        <div className="flex flex-col gap-6 animate-fadeIn">
-                            {/* Peringatan Acara Dibatalkan oleh EO */}
+                    {/* Peringatan Acara Dibatalkan oleh EO */}
                             {activeEvent.kanban_status === "cancelled" && (
                                 <div
                                     role="alert"
@@ -894,6 +918,89 @@ export default function ClientBookedEventsPage() {
                                             <p className="text-[10px] text-rose-700 mt-0.5">{activeEvent.cancellation_review_note}</p>
                                         </div>
                                     )}
+                                </div>
+                            </div>
+
+                            {/* Ringkasan Detail Pengajuan / Booking Klien */}
+                            <div className="bg-white rounded-2xl border border-[#E8E2D7] p-5 shadow-xs">
+                                <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#E8E2D7]">
+                                    <div>
+                                        <h3 className="text-sm font-extrabold text-[#2F3931]">
+                                            Detail Pengajuan Booking
+                                        </h3>
+                                        <p className="text-[11px] text-[#738075]">
+                                            Ringkasan data yang Anda isikan saat mengajukan acara
+                                        </p>
+                                    </div>
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-md bg-[#CFD8C4]/40 text-[#2D3A28] border border-[#B6C2AA]">
+                                        <Tag className="w-3 h-3" />
+                                        <span>{CATEGORY_LABELS[activeEvent.category] || activeEvent.category || "Acara"}</span>
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                                    {/* Estimasi Budget */}
+                                    <div className="rounded-xl bg-[#FAF6F0]/70 border border-[#E8E2D7] p-3.5">
+                                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#738075] mb-1">
+                                            <Wallet className="w-3.5 h-3.5 text-[#657166]" />
+                                            <span>Estimasi Budget</span>
+                                        </div>
+                                        <p className="text-sm font-extrabold text-[#1D4A54]">
+                                            {formatRupiah(activeEvent.estimated_budget ?? activeEvent.budget)}
+                                        </p>
+                                        {activeEvent.agreed_price ? (
+                                            <p className="text-[10px] text-[#738075] mt-0.5">
+                                                Nilai kontrak: <strong className="text-[#2F3931]">{formatRupiah(activeEvent.agreed_price)}</strong>
+                                            </p>
+                                        ) : null}
+                                    </div>
+
+                                    {/* Estimasi Tamu */}
+                                    <div className="rounded-xl bg-[#FAF6F0]/70 border border-[#E8E2D7] p-3.5">
+                                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#738075] mb-1">
+                                            <Users className="w-3.5 h-3.5 text-[#657166]" />
+                                            <span>Estimasi Tamu</span>
+                                        </div>
+                                        <p className="text-sm font-extrabold text-[#2F3931]">
+                                            {activeEvent.guest_count != null
+                                                ? `${Number(activeEvent.guest_count).toLocaleString("id-ID")} tamu`
+                                                : "-"}
+                                        </p>
+                                        <p className="text-[10px] text-[#738075] mt-0.5">
+                                            {activeEvent.is_multi_day ? "Acara multi-hari" : "Acara 1 hari"}
+                                        </p>
+                                    </div>
+
+                                    {/* Status & Alamat Venue */}
+                                    <div className="rounded-xl bg-[#FAF6F0]/70 border border-[#E8E2D7] p-3.5">
+                                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#738075] mb-1">
+                                            <Building2 className="w-3.5 h-3.5 text-[#657166]" />
+                                            <span>Ketersediaan Venue</span>
+                                        </div>
+                                        <p className="text-xs font-extrabold text-[#2F3931]">
+                                            {activeEvent.has_own_venue
+                                                ? "Sudah punya venue sendiri"
+                                                : "Dicarikan oleh EO"}
+                                        </p>
+                                        {activeEvent.has_own_venue && activeEvent.venue && (
+                                            <p className="text-[11px] text-[#556056] mt-1 leading-snug break-words">
+                                                {activeEvent.venue}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Titik Lokasi Peta */}
+                                    <div className="rounded-xl bg-[#FAF6F0]/70 border border-[#E8E2D7] p-3.5">
+                                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#738075] mb-1">
+                                            <MapPin className="w-3.5 h-3.5 text-[#657166]" />
+                                            <span>Titik Lokasi Venue</span>
+                                        </div>
+                                        <EventLocationInfo
+                                            hasOwnVenue={Boolean(activeEvent.has_own_venue)}
+                                            lat={activeEvent.lat}
+                                            lng={activeEvent.lng}
+                                        />
+                                    </div>
                                 </div>
                             </div>
 
@@ -1180,23 +1287,8 @@ export default function ClientBookedEventsPage() {
                                 eventId={activeEvent.id}
                                 eventTitle={activeEvent.event_name}
                             />
-                        </div>
-                    ) : (
-                        /* Empty State Saat Belum Ada Acara yang Dipilih */
-                        <div className="bg-white rounded-2xl border-2 border-dashed border-[#E8E2D7] p-12 text-center text-[#738075] shadow-xs">
-                            <div className="w-14 h-14 rounded-2xl bg-[#FAF6F0] flex items-center justify-center mx-auto mb-3 border border-[#E8E2D7] text-[#738075]">
-                                <ClipboardList className="w-7 h-7" />
-                            </div>
-                            <h3 className="text-sm font-extrabold text-[#2F3931] mb-1">
-                                Belum Ada Acara yang Dipilih
-                            </h3>
-                            <p className="text-xs max-w-sm mx-auto leading-relaxed text-[#738075]">
-                                Silakan klik salah satu acara pada daftar di sebelah kiri untuk menampilkan progress tahapan dan rincian pembayarannya.
-                            </p>
-                        </div>
-                    )}
                 </div>
-            </div>
+            )}
 
             {/* Modal Unggah Bukti Transfer */}
             {uploadingPayment && (
