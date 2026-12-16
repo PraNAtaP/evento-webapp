@@ -12,7 +12,8 @@ class KanbanController extends Controller
 {
     public function __construct(
         protected KanbanTransitionService $transitionService
-    ) {}
+    ) {
+    }
 
     /**
      * Mengambil seluruh data event untuk papan Kanban internal EO.
@@ -41,10 +42,12 @@ class KanbanController extends Controller
         $validated = $request->validate([
             'target_status' => ['required', 'string'],
             'dp_percentage' => ['nullable', 'numeric', 'between:10,100'],
+            'eo_fee' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             'revision_note' => ['nullable', 'string', 'max:1000'],
         ], [
             'target_status.required' => 'Status target wajib disertakan.',
             'dp_percentage.between' => 'Persentase DP harus bernilai antara 10% sampai 100%.',
+            'eo_fee.gt' => 'Biaya jasa EO harus lebih dari Rp 0.',
         ]);
 
         $updatedEvent = $this->transitionService->transition(
@@ -52,6 +55,7 @@ class KanbanController extends Controller
             $validated['target_status'],
             [
                 'dp_percentage' => $validated['dp_percentage'] ?? null,
+                'eo_fee' => $validated['eo_fee'] ?? null,
                 'revision_note' => $validated['revision_note'] ?? null,
             ]
         );

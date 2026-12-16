@@ -33,6 +33,7 @@ class Event extends Model
         'category',
         'guest_count',
         'estimated_budget',
+        'eo_fee',
         'agreed_price',
         'dp_percentage',
         'budget',
@@ -100,6 +101,7 @@ class Event extends Model
             'booked_by_eo' => 'boolean',
             'guest_count' => 'integer',
             'estimated_budget' => 'decimal:2',
+            'eo_fee' => 'decimal:2',
             'agreed_price' => 'decimal:2',
             'dp_percentage' => 'decimal:2',
             'revision_requested_at' => 'datetime',
@@ -119,8 +121,8 @@ class Event extends Model
     protected function status(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->kanban_status,
-            set: fn ($value) => ['kanban_status' => $value]
+            get: fn() => $this->kanban_status,
+            set: fn($value) => ['kanban_status' => $value]
         );
     }
 
@@ -130,19 +132,21 @@ class Event extends Model
     protected function budget(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->estimated_budget,
-            set: fn ($value) => ['estimated_budget' => $value]
+            get: fn() => $this->estimated_budget,
+            set: fn($value) => ['estimated_budget' => $value]
         );
     }
 
     /**
-     * Accessor: Total penawaran dari vendor assignments aktif (tidak rejected).
+     * Accessor: Total penawaran dari vendor assignments aktif (tidak rejected) ditambah Biaya Jasa EO.
      */
     public function getQuotationTotalAttribute(): float
     {
-        return (float) $this->vendorAssignments()
+        $vendorsTotal = (float) $this->vendorAssignments()
             ->where('eo_offer_status', '!=', 'rejected')
             ->sum('locked_price');
+
+        return round($vendorsTotal + (float) ($this->eo_fee ?? 0), 2);
     }
 
     /**
@@ -217,7 +221,7 @@ class Event extends Model
      */
     public static function getMinBookingDays(?string $category): int
     {
-        if (! $category) {
+        if (!$category) {
             return 0;
         }
 
@@ -287,16 +291,20 @@ class Event extends Model
 
         $blockers = [];
 
-        $hasAccepted = $assignments->contains(fn ($a) => $a->eo_offer_status === 'accepted');
-        if (! $hasAccepted) {
+        $hasAccepted = $assignments->contains(fn($a) => $a->eo_offer_status === 'accepted');
+        if (!$hasAccepted) {
             $blockers[] = 'Belum ada vendor yang menerima tawaran.';
         }
 
-        $pendingCount = $assignments->filter(fn ($a) => $a->eo_offer_status === 'pending')->count();
+        $pendingCount = $assignments->filter(fn($a) => $a->eo_offer_status === 'pending')->count();
         if ($pendingCount > 0) {
             $blockers[] = $pendingCount === 1
                 ? '1 vendor belum merespons tawaran.'
                 : "{$pendingCount} vendor belum merespons tawaran.";
+        }
+
+        if ((float) ($this->eo_fee ?? 0) <= 0) {
+            $blockers[] = 'Biaya jasa EO wajib diatur lebih dari Rp 0.';
         }
 
         return $blockers;

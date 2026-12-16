@@ -155,7 +155,7 @@ class ClientEventController extends Controller
         // Kirim notifikasi internal ke Admin EO
         AdminNotificationService::notifyAdmins(
             title: 'Penawaran Disetujui Klien',
-            message: "Klien {$request->user()->name} telah menyetujui penawaran acara '{$event->title}'. Menunggu pembayaran DP.",
+            message: "Klien {$request->user()->name} telah menyetujui penawaran acara '{$event->event_name}'. Menunggu pembayaran DP.",
             category: 'payment',
             actionUrl: '/admin/payments',
             metadata: ['event_id' => $event->id]
@@ -196,7 +196,7 @@ class ClientEventController extends Controller
         // Kirim notifikasi internal ke Admin EO
         AdminNotificationService::notifyAdmins(
             title: 'Permintaan Revisi Penawaran',
-            message: "Klien {$request->user()->name} mengajukan revisi penawaran acara '{$event->title}'.",
+            message: "Klien {$request->user()->name} mengajukan revisi penawaran acara '{$event->event_name}'.",
             category: 'order',
             actionUrl: '/admin/orders',
             metadata: ['event_id' => $event->id]

@@ -502,9 +502,9 @@ export default function VendorJobOffers() {
                                                     <p className="text-xs font-bold text-[#2F3931]">
                                                         {job.package?.package_name || "Paket Khusus"}
                                                     </p>
-                                                    {job.package?.price != null && (
+                                                    {(job.vendor_fee ?? job.package?.price) != null && (
                                                         <span className="text-xs font-black text-[#1D4A54] block mt-0.5">
-                                                            {formatRupiah(job.package.price)}
+                                                            {formatRupiah(job.vendor_fee ?? job.package?.price)}
                                                         </span>
                                                     )}
                                                 </div>
@@ -623,12 +623,12 @@ export default function VendorJobOffers() {
                                                         {job.payout_status === "paid" ? (
                                                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-300">
                                                                 <Check className="w-3.5 h-3.5" />
-                                                                <span>Honor Lunas Dicairkan ({formatRupiah(job.payout_nominal || job.package_price || 0)})</span>
+                                                                <span>Honor Lunas Dicairkan ({formatRupiah(job.payout_nominal || job.vendor_fee || job.package?.price || 0)})</span>
                                                             </span>
                                                         ) : (
                                                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
                                                                 <Clock className="w-3.5 h-3.5" />
-                                                                <span>Honor Menunggu Pencairan ({formatRupiah(job.package_price || job.locked_price || 0)})</span>
+                                                                <span>Honor Menunggu Pencairan ({formatRupiah(job.vendor_fee || job.package?.price || job.locked_price || 0)})</span>
                                                             </span>
                                                         )}
                                                         {job.payout_receipt_number && (

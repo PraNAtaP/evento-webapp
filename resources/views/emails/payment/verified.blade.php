@@ -40,7 +40,7 @@
                                 Halo <strong>{{ $event->client->name ?? 'Pelanggan Setia' }}</strong>,
                             </p>
                             <p style="font-size: 13px; line-height: 1.6; color: #556056;">
-                                Pembayaran untuk acara <strong>{{ $event->title }}</strong> telah berhasil kami terima dan verifikasi sebagai <strong>LUNAS</strong>. Berikut ringkasan transaksi Anda:
+                                Pembayaran untuk acara <strong>{{ $event->event_name }}</strong> telah berhasil kami terima dan verifikasi sebagai <strong>LUNAS</strong>. Berikut ringkasan transaksi Anda:
                             </p>
 
                             <!-- Receipt Card Info -->

@@ -119,6 +119,16 @@ class EventVendorAssignment extends Model
     }
 
     /**
+     * Mengembalikan basis honorarium vendor (harga asli paket sebelum penyesuaian/markup EO).
+     */
+    public function getVendorHonorAmount(): float
+    {
+        $basePrice = $this->package_price ?? $this->package?->price ?? $this->locked_price ?? 0;
+
+        return (float) $basePrice;
+    }
+
+    /**
      * Get the event associated with this assignment.
      *
      * @return BelongsTo<Event, $this>

@@ -39,6 +39,7 @@ class BoardInspectorTest extends TestCase
         'lng',
         'guest_count',
         'estimated_budget',
+        'eo_fee',
         'cancellation_reason',
         'cancelled_at',
         'cancellation_request_reason',
@@ -57,6 +58,7 @@ class BoardInspectorTest extends TestCase
         'revision_requested_at',
         'vendors',
         'vendors_total',
+        'quotation_total',
     ];
 
     public function test_eo_can_view_event_inspector_with_only_allowed_fields(): void

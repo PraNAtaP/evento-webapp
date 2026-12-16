@@ -47,7 +47,7 @@
                             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #FAF6F0; border: 1px solid #E8E2D7; border-radius: 14px; margin: 20px 0; padding: 18px;">
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075; width: 38%;">Nama Acara:</td>
-                                    <td style="padding: 6px 0; font-size: 13px; font-weight: 700; color: #2F3931;">{{ $event->title }}</td>
+                                    <td style="padding: 6px 0; font-size: 13px; font-weight: 700; color: #2F3931;">{{ $event->event_name }}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075;">Kategori:</td>

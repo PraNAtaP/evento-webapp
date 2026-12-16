@@ -290,4 +290,58 @@ class EventRescheduleTest extends TestCase
 
         $this->assertSame($originalDate, $event->fresh()->event_date->format('Y-m-d'));
     }
+
+    public function test_reschedule_updates_smart_calendar_booked_dates_and_event_detail(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $client = User::factory()->client()->create();
+        $oldDate = $this->futureDate(410);
+        $newStart = $this->futureDate(460);
+        $newEnd = $this->futureDate(461);
+
+        $event = Event::factory()->draftingQuotation()->create([
+            'client_id' => $client->id,
+            'event_name' => 'Gala Sync Kalender',
+            'event_date' => $oldDate,
+            'is_multi_day' => false,
+            'end_date' => null,
+        ]);
+
+        $this->actingAs($eo, 'sanctum')
+            ->patchJson("/api/events/{$event->id}/reschedule", [
+                'event_date' => $newStart,
+                'is_multi_day' => true,
+                'end_date' => $newEnd,
+            ])
+            ->assertOk();
+
+        // Kalender EO harus melepas tanggal lama dan memblokir rentang tanggal baru
+        $calendar = $this->actingAs($eo, 'sanctum')
+            ->getJson('/api/admin/smart-calendar')
+            ->assertOk();
+
+        $bookedDates = $calendar->json('booked_dates');
+        $this->assertNotContains($oldDate, $bookedDates);
+        $this->assertContains($newStart, $bookedDates);
+        $this->assertContains($newEnd, $bookedDates);
+        $calendar->assertJsonPath("events_by_date.{$newStart}.id", $event->id);
+
+        // Kalender klien (booked-dates) juga harus mencerminkan jadwal terbaru
+        $clientDates = $this->actingAs($client, 'sanctum')
+            ->getJson('/api/bookings/booked-dates')
+            ->assertOk()
+            ->json();
+
+        $this->assertNotContains($oldDate, $clientDates);
+        $this->assertContains($newStart, $clientDates);
+        $this->assertContains($newEnd, $clientDates);
+
+        // Detail acara di Board Inspector menampilkan tanggal baru
+        $this->actingAs($eo, 'sanctum')
+            ->getJson("/api/events/{$event->id}")
+            ->assertOk()
+            ->assertJsonPath('data.event_date', $newStart)
+            ->assertJsonPath('data.is_multi_day', true)
+            ->assertJsonPath('data.end_date', $newEnd);
+    }
 }

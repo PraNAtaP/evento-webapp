@@ -31,6 +31,15 @@ test.describe("EVENTO Platform - E2E Integration Testing", () => {
         await expect(page.locator("input[type='email']")).toBeVisible();
         await expect(page.locator("input[type='password']")).toBeVisible();
 
+        // Uji interaktivitas tombol ikon mata (toggle show/hide password)
+        const passwordInput = page.locator("input[placeholder='••••••••']");
+        const eyeToggleBtn = page.locator("button[aria-label*='kata sandi']").first();
+        await expect(passwordInput).toHaveAttribute("type", "password");
+        await eyeToggleBtn.click();
+        await expect(passwordInput).toHaveAttribute("type", "text");
+        await eyeToggleBtn.click();
+        await expect(passwordInput).toHaveAttribute("type", "password");
+
         // Masukkan kredensial salah
         await page.locator("input[type='email']").fill("akun-tidak-terdaftar@evento.test");
         await page.locator("input[type='password']").fill("passwordSalah123");

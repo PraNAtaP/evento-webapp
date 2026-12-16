@@ -3,6 +3,7 @@
 .env
 .env.backup
 .env.production
+.env.testing
 .phpactor.json
 .phpunit.result.cache
 /.codex
@@ -36,3 +37,10 @@ mcp.json
 
 /playwright-report/
 /test-results/
+
+# Laporan, dokumentasi UAT, video demo, dan paket Python lokal
+/Laporan/
+/demo-video/
+/Buku Panduan UAT EVENTO.md
+/Kuesioner UAT EVENTO.md
+*.whl

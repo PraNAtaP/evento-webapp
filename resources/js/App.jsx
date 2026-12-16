@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DialogProvider } from "./context/DialogContext";
@@ -37,30 +37,6 @@ import LandingPage from "@/pages/LandingPage";
 
 const queryClient = new QueryClient();
 
-function RootRedirect() {
-    const { isAuthenticated, user, isLoading, getRoleDashboard } = useAuth();
-
-    if (isLoading) {
-        return (
-            <div className="flex flex-col justify-center items-center min-h-screen bg-[#FAF6F0]">
-                <div className="w-8 h-8 border-3 border-[#657166] border-t-transparent rounded-full animate-spin mb-3"></div>
-                <p className="text-xs text-[#738075]">Memuat sesi EVENTO...</p>
-            </div>
-        );
-    }
-
-    if (isAuthenticated && user) {
-        return (
-            <Navigate
-                to={getRoleDashboard(user.role)}
-                replace
-            />
-        );
-    }
-
-    return <LandingPage />;
-}
-
 export default function App() {
     return (
         <QueryClientProvider client={queryClient}>
@@ -68,7 +44,7 @@ export default function App() {
                 <DialogProvider>
                     <BrowserRouter>
                     <Routes>
-                        <Route path="/" element={<RootRedirect />} />
+                        <Route path="/" element={<LandingPage />} />
 
                         <Route path="/login" element={<Login />} />
                         <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -181,12 +157,6 @@ export default function App() {
                                         <AdminClientPage />
                                     </ProtectedRoute>
                                 }
-                            />
-
-                            {/* Rute langsung untuk kemudahan pratinjau kanban */}
-                            <Route
-                                path="/kanban"
-                                element={<KanbanPage />}
                             />
 
                             {/* Rute Vendor */}

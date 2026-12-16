@@ -102,7 +102,7 @@ class PaymentController extends Controller
         $payment->load(['event.client']);
         AdminNotificationService::notifyAdmins(
             title: 'Bukti Pembayaran Masuk',
-            message: "Klien {$payment->event->client?->name} mengunggah bukti bayar {$payment->payment_type} untuk acara '{$payment->event->title}'.",
+            message: "Klien {$payment->event->client?->name} mengunggah bukti bayar {$payment->payment_type} untuk acara '{$payment->event->event_name}'.",
             category: 'payment',
             actionUrl: '/admin/payments',
             metadata: ['payment_id' => $payment->id, 'event_id' => $payment->event_id]

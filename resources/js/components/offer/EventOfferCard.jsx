@@ -29,10 +29,12 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
 
     const assignments = event.vendor_assignments || event.vendorAssignments || [];
 
-    const totalHarga = assignments.reduce(
+    const subtotalVendor = assignments.reduce(
         (sum, a) => sum + parseFloat(a.locked_price || 0),
         0
     );
+    const biayaEo = parseFloat(event.eo_fee || 0);
+    const totalHarga = subtotalVendor + biayaEo;
 
     const dpPercent = Number(event.dp_percentage) || 30;
 
@@ -248,20 +250,51 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
                 )}
             </div>
 
-            {/* Total Penawaran */}
-            {assignments.length > 0 && (
-                <div className="bg-[#FAF6F0] border border-[#E8E2D7] rounded-xl p-4 flex justify-between items-center">
-                    <span className="text-xs font-bold text-[#738075]">
-                        Total Nilai Penawaran
+            {/* Rincian Biaya Jasa Event Organizer */}
+            <div className="p-4 bg-[#FAF6F0]/80 rounded-2xl border border-[#E8E2D7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#DAEBE3] text-[#224436] border border-[#BCD4C9]">
+                        Jasa Event Organizer
                     </span>
-                    <span className="text-base font-black text-[#2F3931]">
-                        {rupiah(totalHarga)}
+                    <p className="text-sm font-bold text-[#2F3931] mt-1.5">
+                        Biaya Jasa Event Organizer (EO)
+                    </p>
+                    <p className="text-xs text-[#738075] mt-0.5 leading-relaxed">
+                        Biaya layanan perencanaan konsep, kurasi &amp; koordinasi seluruh vendor, manajemen timeline, dan pendampingan tim EO di hari pelaksanaan acara.
+                    </p>
+                </div>
+                <div className="text-left sm:text-right shrink-0">
+                    <span className="text-[10px] text-[#738075] block font-medium">Biaya Jasa EO:</span>
+                    <span className="text-sm font-black text-[#1D4A54]">
+                        {rupiah(biayaEo)}
                     </span>
+                </div>
+            </div>
+
+            {/* Rincian Total Penawaran */}
+            {(assignments.length > 0 || biayaEo > 0) && (
+                <div className="bg-[#FAF6F0] border border-[#E8E2D7] rounded-xl p-4 space-y-2">
+                    <div className="flex justify-between items-center text-xs text-[#738075]">
+                        <span>Subtotal Paket Layanan Vendor</span>
+                        <span className="font-semibold text-[#2F3931]">{rupiah(subtotalVendor)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs text-[#738075]">
+                        <span>Biaya Jasa Event Organizer (EO)</span>
+                        <span className="font-semibold text-[#2F3931]">{rupiah(biayaEo)}</span>
+                    </div>
+                    <div className="pt-2 border-t border-[#E8E2D7] flex justify-between items-center">
+                        <span className="text-xs font-bold text-[#2F3931]">
+                            Total Nilai Penawaran
+                        </span>
+                        <span className="text-base font-black text-[#2F3931]">
+                            {rupiah(totalHarga)}
+                        </span>
+                    </div>
                 </div>
             )}
 
             {/* Estimasi DP */}
-            {assignments.length > 0 && (
+            {(assignments.length > 0 || biayaEo > 0) && (
                 <div className="bg-[#FDE8D3]/40 border border-[#E8CEB2] rounded-xl p-3 text-xs text-[#5A3A1D] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                     <span>
                         <strong>Estimasi DP:</strong> {dpPercent}% — dibayarkan setelah persetujuan penawaran.

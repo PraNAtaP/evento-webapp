@@ -13,14 +13,14 @@ export default function Login() {
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const { login, isAuthenticated, user, getRoleDashboard } = useAuth();
+    const { login, isAuthenticated, user, isLoading, getRoleDashboard } = useAuth();
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (isAuthenticated && user) {
+        if (!isLoading && isAuthenticated && user) {
             navigate(getRoleDashboard(user.role, user), { replace: true });
         }
-    }, [isAuthenticated, user, navigate, getRoleDashboard]);
+    }, [isLoading, isAuthenticated, user, navigate, getRoleDashboard]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -43,6 +43,15 @@ export default function Login() {
             setIsSubmitting(false);
         }
     };
+
+    if (isLoading) {
+        return (
+            <div className="flex flex-col justify-center items-center min-h-screen bg-[#FAF6F0]">
+                <div className="w-8 h-8 border-3 border-[#657166] border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p className="text-xs text-[#738075]">Memuat sesi EVENTO...</p>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-center items-center p-4">

@@ -42,12 +42,12 @@ class EventVendorController extends Controller
                 $package = VendorPackage::query()->findOrFail($request->validated('package_id'));
 
                 return $lockedEvent->vendorAssignments()->create([
-                    // vendor_id diturunkan dari paket, bukan dari input klien
+                    // vendor_id dan locked_price diturunkan langsung dari paket vendor, tidak dapat diubah EO
                     'vendor_id' => $package->vendor_id,
                     'package_id' => $package->id,
                     'package_name' => $package->package_name,
                     'package_price' => $package->price,
-                    'locked_price' => $request->validated('price') ?? $package->price,
+                    'locked_price' => $package->price,
                     'notes' => $request->validated('notes'),
                 ]);
             });
@@ -64,7 +64,7 @@ class EventVendorController extends Controller
             try {
                 Mail::to($vendorUserEmail)->send(new VendorJobOfferMail($assignment, $assignment->vendor, $event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email VendorJobOfferMail ke {$vendorUserEmail}: ".$e->getMessage());
+                Log::warning("Gagal mengirim email VendorJobOfferMail ke {$vendorUserEmail}: " . $e->getMessage());
             }
         }
 
@@ -104,9 +104,13 @@ class EventVendorController extends Controller
     ): JsonResponse {
         $validated = $request->validate([
             'dp_percentage' => ['nullable', 'numeric', 'between:10,100'],
+            'eo_fee' => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
         ], [
             'dp_percentage.numeric' => 'Persentase DP harus berupa angka.',
             'dp_percentage.between' => 'Persentase DP harus bernilai antara 10% sampai 100%.',
+            'eo_fee.numeric' => 'Biaya jasa EO harus berupa angka.',
+            'eo_fee.gt' => 'Biaya jasa EO harus lebih dari Rp 0.',
+            'eo_fee.max' => 'Biaya jasa EO terlalu besar.',
         ]);
 
         $updatedEvent = DB::transaction(function () use ($event, $validated, $transitionService) {
@@ -121,7 +125,10 @@ class EventVendorController extends Controller
             return $transitionService->transition(
                 $lockedEvent,
                 'client_review',
-                ['dp_percentage' => $validated['dp_percentage'] ?? null]
+                [
+                    'dp_percentage' => $validated['dp_percentage'] ?? null,
+                    'eo_fee' => $validated['eo_fee'] ?? null,
+                ]
             );
         });
 
@@ -131,7 +138,7 @@ class EventVendorController extends Controller
             try {
                 Mail::to($clientEmail)->send(new QuotationSentMail($event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email QuotationSentMail ke {$clientEmail}: ".$e->getMessage());
+                Log::warning("Gagal mengirim email QuotationSentMail ke {$clientEmail}: " . $e->getMessage());
             }
         }
 
@@ -146,7 +153,7 @@ class EventVendorController extends Controller
      */
     private function ensureVendorsManageable(Event $event): void
     {
-        if (! $event->canManageVendors()) {
+        if (!$event->canManageVendors()) {
             throw ValidationException::withMessages([
                 'event' => ['Vendor hanya dapat diubah saat acara berada di tahap Penyusunan Penawaran.'],
             ]);

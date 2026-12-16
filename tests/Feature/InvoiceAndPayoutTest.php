@@ -120,6 +120,16 @@ class InvoiceAndPayoutTest extends TestCase
     }
 
     /**
+     * Test vendor tidak dapat melihat invoice milik klien (403).
+     */
+    public function test_vendor_cannot_view_client_invoice(): void
+    {
+        $this->actingAs($this->vendorUser, 'sanctum')
+            ->getJson("/api/payments/{$this->dpPayment->id}/invoice")
+            ->assertForbidden();
+    }
+
+    /**
      * Test tagihan berstatus paid berubah menjadi kuitansi pembayaran resmi (receipt/nota).
      */
     public function test_verified_payment_becomes_official_receipt(): void
@@ -189,6 +199,31 @@ class InvoiceAndPayoutTest extends TestCase
         $this->actingAs($this->otherVendorUser, 'sanctum')
             ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
             ->assertForbidden();
+    }
+
+    /**
+     * Test klien (baik pemilik acara maupun klien lain) dilarang melihat invoice / voucher honor vendor (403).
+     */
+    public function test_client_cannot_view_vendor_invoice_or_payout_voucher(): void
+    {
+        $this->actingAs($this->clientUser, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
+            ->assertForbidden();
+
+        $this->actingAs($this->otherClientUser, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
+            ->assertForbidden();
+    }
+
+    /**
+     * Test EO tetap dapat melihat dokumen invoice & voucher honor vendor.
+     */
+    public function test_eo_can_view_any_vendor_invoice_and_payout(): void
+    {
+        $this->actingAs($this->eoUser, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.vendor.business_name', 'Foto Kreatif Jaya');
     }
 
     /**

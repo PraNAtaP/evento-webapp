@@ -35,7 +35,10 @@ class VendorProgressController extends Controller
                 $q->whereNotIn('kanban_status', ['cancelled', 'rejected', 'done']);
             })
             ->latest()
-            ->get();
+            ->get()
+            ->each(function (EventVendorAssignment $assignment): void {
+                $assignment->setAttribute('vendor_fee', $assignment->getVendorHonorAmount());
+            });
 
         return response()->json([
             'data' => $jobs,

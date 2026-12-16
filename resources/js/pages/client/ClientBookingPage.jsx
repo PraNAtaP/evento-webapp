@@ -76,6 +76,15 @@ export default function ClientBookingPage() {
         }
     };
 
+    // Mengambil nomor kontak WhatsApp EO terbaru dari profil EO
+    const { data: eoContact } = useQuery({
+        queryKey: ["eo-contact"],
+        queryFn: async () => {
+            const response = await api.get("/eo-contact");
+            return response.data;
+        },
+    });
+
     // Mengambil daftar tanggal yang sudah terisi di database
     const {
         data: bookedDates = [],
@@ -125,6 +134,7 @@ export default function ClientBookingPage() {
                         bookedDates={bookedDates}
                         selectRange={isMultiDay}
                         category={category}
+                        eoPhone={eoContact?.phone}
                         onEmergencyBookingNotice={handleEmergencyNoticeTrigger}
                     />
 
@@ -190,7 +200,7 @@ export default function ClientBookingPage() {
                         </div>
 
                         <a
-                            href={generateWhatsAppUrl({ category })}
+                            href={generateWhatsAppUrl({ phone: eoContact?.phone, category })}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 shrink-0 w-full sm:w-auto"

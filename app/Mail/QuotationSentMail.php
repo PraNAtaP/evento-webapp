@@ -26,7 +26,7 @@ class QuotationSentMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "📋 Penawaran Resmi Acara '{$this->event->title}' Siap Ditinjau - EVENTO",
+            subject: "📋 Penawaran Resmi Acara '{$this->event->event_name}' Siap Ditinjau - EVENTO",
         );
     }
 

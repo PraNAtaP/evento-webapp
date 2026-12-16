@@ -187,11 +187,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/admin/vendors/{vendor}/reject', [AdminVendorController::class, 'reject'])
             ->name('api.admin.vendors.reject');
 
-        // Board Inspector (detail event, reschedule, dan pembatalan acara oleh EO)
+        // Board Inspector (detail event, reschedule, biaya jasa EO, dan pembatalan acara oleh EO)
         Route::get('/events/{event}', [EventInspectorController::class, 'show'])
             ->name('api.events.show');
         Route::patch('/events/{event}/reschedule', [EventInspectorController::class, 'reschedule'])
             ->name('api.events.reschedule');
+        Route::patch('/events/{event}/eo-fee', [EventInspectorController::class, 'updateEoFee'])
+            ->name('api.events.eo-fee.update');
         Route::post('/events/{event}/cancel', [EventInspectorController::class, 'cancel'])
             ->name('api.events.cancel');
 
@@ -223,6 +225,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Booking Acara (Modul Klien - Dian)
+    Route::get('/eo-contact', [BookingController::class, 'eoContact'])
+        ->name('api.eo-contact');
     Route::get('/bookings/booked-dates', [BookingController::class, 'bookedDates'])
         ->name('api.bookings.booked-dates');
     Route::post('/bookings', [BookingController::class, 'store'])
@@ -296,5 +300,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/payments/{payment}/invoice', [InvoiceController::class, 'clientInvoice'])
         ->name('api.payments.invoice');
     Route::get('/vendor-assignments/{assignment}/invoice', [InvoiceController::class, 'vendorInvoice'])
+        ->middleware('role:vendor,eo')
         ->name('api.vendor-assignments.invoice');
 });

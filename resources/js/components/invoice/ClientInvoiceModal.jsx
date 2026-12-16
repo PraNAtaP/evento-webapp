@@ -44,7 +44,8 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto print-modal-backdrop print:p-0 print:static print:bg-transparent print:overflow-visible">
             {/* Direct print rules for A4 Paper standard sizing */}
-            <style dangerouslySetInnerHTML={{ __html: `
+            <style dangerouslySetInnerHTML={{
+                __html: `
                 @page {
                     size: A4 portrait;
                     margin: 12mm 15mm;
@@ -72,7 +73,7 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
                 }
             `}} />
             <div className="relative bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto border border-[#E8E2D7] print-modal-container print:max-w-none print:w-full print:max-h-none print:shadow-none print:border-none print:rounded-none print:my-0">
-                
+
                 {/* Modal Action Header (Tidak ikut tercetak saat diprint) */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-[#E8E2D7] bg-[#FAF6F0] print:hidden">
                     <div className="flex items-center gap-2">
@@ -85,7 +86,7 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
                             </span>
                         )}
                     </div>
-                    
+
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
@@ -117,7 +118,7 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
                         </div>
                     ) : (
                         <div className="flex flex-col gap-6 printable-document">
-                            
+
                             {/* KOP SURAT RESMI */}
                             <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start sm:items-center print:items-center gap-4 pb-6 border-b-2 border-[#2F3931]">
                                 <div>
@@ -149,6 +150,11 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
                                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-950 border border-emerald-300">
                                                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
                                                 LUNAS
+                                            </span>
+                                        ) : invoiceData.payment.status === "pending_verification" ? (
+                                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-950 border border-blue-300">
+                                                <Clock className="w-3.5 h-3.5 text-blue-700" />
+                                                MENUNGGU VERIFIKASI EO
                                             </span>
                                         ) : (
                                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300">
@@ -292,6 +298,22 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
 
                                 {/* Kotak Total Keuangan */}
                                 <div className="w-full sm:w-5/12 print:w-5/12 bg-[#FAF6F0] p-4 rounded-2xl border border-[#E8E2D7] space-y-2">
+                                    {Number(invoiceData.financial_summary.eo_fee || 0) > 0 && (
+                                        <>
+                                            <div className="flex justify-between text-xs text-[#738075]">
+                                                <span>Subtotal Paket Vendor:</span>
+                                                <span className="text-[#2F3931] font-semibold">
+                                                    {formatRupiah(invoiceData.financial_summary.vendors_subtotal)}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between text-xs text-[#738075]">
+                                                <span>Biaya Jasa EO:</span>
+                                                <span className="text-[#2F3931] font-semibold">
+                                                    {formatRupiah(invoiceData.financial_summary.eo_fee)}
+                                                </span>
+                                            </div>
+                                        </>
+                                    )}
                                     <div className="flex justify-between text-xs text-[#738075]">
                                         <span>Total Nilai Kontrak Acara:</span>
                                         <strong className="text-[#2F3931] font-semibold">

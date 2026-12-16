@@ -147,6 +147,7 @@ class ClientQuotationTest extends TestCase
         $event = Event::factory()->create([
             'client_id' => $this->client1->id,
             'kanban_status' => 'drafting_quotation',
+            'eo_fee' => 5000000,
             'revision_note' => 'Mohon revisi dekorasi',
             'revision_requested_at' => now(),
         ]);
@@ -219,5 +220,52 @@ class ClientQuotationTest extends TestCase
             ->assertJsonPath('event.is_vendor_unmasked', true)
             ->assertJsonPath('event.vendor_assignments.0.vendor.business_name', 'Foto Megah')
             ->assertJsonPath('event.vendor_assignments.0.vendor.contact_number', '08123456789');
+    }
+
+    public function test_quotation_total_agreed_price_and_payments_include_eo_fee(): void
+    {
+        $event = Event::factory()->clientReview()->create([
+            'client_id' => $this->client1->id,
+            'dp_percentage' => 30.00,
+            'eo_fee' => 5000000,
+        ]);
+
+        EventVendorAssignment::create([
+            'event_id' => $event->id,
+            'vendor_id' => $this->vendor->id,
+            'package_id' => $this->package->id,
+            'eo_offer_status' => 'accepted',
+            'client_approval' => 'pending',
+            'package_price' => 30000000,
+            'locked_price' => 30000000,
+        ]);
+
+        // Klien melihat quotation_total = 30jt + 5jt = 35jt beserta eo_fee
+        $this->actingAs($this->client1, 'sanctum')
+            ->getJson("/api/client/events/{$event->id}")
+            ->assertOk()
+            ->assertJsonPath('event.eo_fee', '5000000.00')
+            ->assertJsonPath('event.quotation_total', 35000000);
+
+        // Klien menyetujui penawaran -> agreed_price 35jt, DP 10.5jt, Pelunasan 24.5jt
+        $this->actingAs($this->client1, 'sanctum')
+            ->postJson("/api/client/events/{$event->id}/approve-quotation", [
+                'terms_accepted' => true,
+            ])
+            ->assertOk();
+
+        $event->refresh();
+        $this->assertEquals(35000000, (float) $event->agreed_price);
+
+        $this->assertDatabaseHas('payments', [
+            'event_id' => $event->id,
+            'payment_type' => 'dp',
+            'nominal' => 10500000,
+        ]);
+        $this->assertDatabaseHas('payments', [
+            'event_id' => $event->id,
+            'payment_type' => 'pelunasan',
+            'nominal' => 24500000,
+        ]);
     }
 }

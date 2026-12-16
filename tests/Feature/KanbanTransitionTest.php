@@ -19,6 +19,8 @@ class KanbanTransitionTest extends TestCase
 
     protected User $client;
 
+    protected User $vendorUser;
+
     protected Vendor $vendor;
 
     protected VendorPackage $package;
@@ -30,9 +32,9 @@ class KanbanTransitionTest extends TestCase
         $this->eo = User::factory()->eo()->create();
         $this->client = User::factory()->client()->create();
 
-        $vendorUser = User::factory()->vendor()->create();
+        $this->vendorUser = User::factory()->vendor()->create();
         $this->vendor = Vendor::create([
-            'user_id' => $vendorUser->id,
+            'user_id' => $this->vendorUser->id,
             'business_name' => 'Dekor Cantik',
             'category' => 'Decoration',
             'contact_number' => '0812345678',
@@ -72,10 +74,33 @@ class KanbanTransitionTest extends TestCase
 
     public function test_non_eo_cannot_fetch_kanban_events(): void
     {
-        $response = $this->actingAs($this->client, 'sanctum')
-            ->getJson('/api/admin/kanban');
+        $this->actingAs($this->client, 'sanctum')
+            ->getJson('/api/admin/kanban')
+            ->assertForbidden();
 
-        $response->assertForbidden();
+        $this->actingAs($this->vendorUser, 'sanctum')
+            ->getJson('/api/admin/kanban')
+            ->assertForbidden();
+    }
+
+    public function test_non_eo_cannot_move_kanban_event(): void
+    {
+        $event = Event::factory()->create([
+            'client_id' => $this->client->id,
+            'kanban_status' => 'request',
+        ]);
+
+        $this->actingAs($this->client, 'sanctum')
+            ->patchJson("/api/admin/kanban/{$event->id}/move", [
+                'target_status' => 'drafting_quotation',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($this->vendorUser, 'sanctum')
+            ->patchJson("/api/admin/kanban/{$event->id}/move", [
+                'target_status' => 'drafting_quotation',
+            ])
+            ->assertForbidden();
     }
 
     public function test_transition_from_request_to_drafting_quotation(): void
@@ -153,11 +178,37 @@ class KanbanTransitionTest extends TestCase
             ->patchJson("/api/admin/kanban/{$event->id}/move", [
                 'target_status' => 'client_review',
                 'dp_percentage' => 40.00,
+                'eo_fee' => 5000000,
             ]);
 
         $response->assertOk();
         $this->assertEquals('client_review', $event->fresh()->kanban_status);
         $this->assertEquals(40.00, (float) $event->fresh()->dp_percentage);
+        $this->assertEquals(5000000.00, (float) $event->fresh()->eo_fee);
+    }
+
+    public function test_drafting_to_client_review_fails_without_eo_fee(): void
+    {
+        $event = Event::factory()->draftingQuotation()->create([
+            'client_id' => $this->client->id,
+            'eo_fee' => 0,
+        ]);
+
+        EventVendorAssignment::create([
+            'event_id' => $event->id,
+            'vendor_id' => $this->vendor->id,
+            'package_id' => $this->package->id,
+            'eo_offer_status' => 'accepted',
+            'client_approval' => 'pending',
+            'locked_price' => 50000000,
+        ]);
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->patchJson("/api/admin/kanban/{$event->id}/move", [
+                'target_status' => 'client_review',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['eo_fee']);
     }
 
     public function test_client_review_to_awaiting_dp_generates_payments_with_custom_dp(): void

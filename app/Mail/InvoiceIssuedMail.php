@@ -28,7 +28,7 @@ class InvoiceIssuedMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "📄 Tagihan Uang Muka (DP) Acara '{$this->event->title}' Diterbitkan - EVENTO",
+            subject: "📄 Tagihan Uang Muka (DP) Acara '{$this->event->event_name}' Diterbitkan - EVENTO",
         );
     }
 

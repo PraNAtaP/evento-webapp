@@ -24,6 +24,7 @@ class EventFactory extends Factory
             'category' => fake()->randomElement(['wedding', 'seminar', 'birthday']),
             'guest_count' => fake()->numberBetween(50, 500),
             'estimated_budget' => fake()->randomFloat(2, 10000000, 100000000),
+            'eo_fee' => 0,
             'agreed_price' => null,
             'dp_percentage' => 30.00,
             'has_own_venue' => false,

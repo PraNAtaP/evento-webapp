@@ -23,7 +23,7 @@ class KanbanTransitionService
     /**
      * Mengeksekusi transisi status kanban event dengan validasi aturan bisnis ketat.
      *
-     * @param  array{dp_percentage?: float|int, revision_note?: string}  $options
+     * @param  array{dp_percentage?: float|int, eo_fee?: float|int, revision_note?: string}  $options
      *
      * @throws ValidationException
      */
@@ -36,7 +36,7 @@ class KanbanTransitionService
         }
 
         // Cek apakah target status terdaftar
-        if (! in_array($targetStatus, self::WORKFLOW_STAGES, true)) {
+        if (!in_array($targetStatus, self::WORKFLOW_STAGES, true)) {
             throw ValidationException::withMessages([
                 'target_status' => ["Status target '{$targetStatus}' tidak valid."],
             ]);
@@ -99,7 +99,7 @@ class KanbanTransitionService
     /**
      * drafting_quotation -> client_review: Penawaran dikirim ke klien.
      *
-     * @param  array{dp_percentage?: float|int}  $options
+     * @param  array{dp_percentage?: float|int, eo_fee?: float|int}  $options
      */
     protected function handleDraftingToClientReview(Event $event, array $options): void
     {
@@ -114,19 +114,36 @@ class KanbanTransitionService
             $event->dp_percentage = $dpPercent;
         }
 
+        // Validasi dan simpan Biaya Jasa EO opsional bila dikirim bersama payload
+        if (isset($options['eo_fee'])) {
+            $eoFeeInput = (float) $options['eo_fee'];
+            if ($eoFeeInput <= 0) {
+                throw ValidationException::withMessages([
+                    'eo_fee' => ['Biaya jasa EO harus lebih dari Rp 0.'],
+                ]);
+            }
+            $event->eo_fee = $eoFeeInput;
+        }
+
         $assignments = $event->vendorAssignments;
 
-        $hasAccepted = $assignments->contains(fn ($a) => $a->eo_offer_status === 'accepted');
-        if (! $hasAccepted) {
+        $hasAccepted = $assignments->contains(fn($a) => $a->eo_offer_status === 'accepted');
+        if (!$hasAccepted) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat mengirim penawaran. Minimal 1 vendor harus menerima tawaran (accepted).'],
             ]);
         }
 
-        $hasPending = $assignments->contains(fn ($a) => $a->eo_offer_status === 'pending');
+        $hasPending = $assignments->contains(fn($a) => $a->eo_offer_status === 'pending');
         if ($hasPending) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat mengirim penawaran. Masih ada tawaran vendor yang belum dikonfirmasi (pending).'],
+            ]);
+        }
+
+        if ((float) ($event->eo_fee ?? 0) <= 0) {
+            throw ValidationException::withMessages([
+                'eo_fee' => ['Biaya jasa EO wajib diatur lebih dari Rp 0.'],
             ]);
         }
 
@@ -152,15 +169,15 @@ class KanbanTransitionService
         }
 
         // Cek semua assignment aktif harus disetujui klien
-        $allApproved = $activeAssignments->every(fn ($a) => $a->client_approval === 'approved');
-        if (! $allApproved) {
+        $allApproved = $activeAssignments->every(fn($a) => $a->client_approval === 'approved');
+        if (!$allApproved) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat melanjutkan ke Menunggu DP. Klien belum menyetujui seluruh penawaran vendor.'],
             ]);
         }
 
-        // Hitung total penawaran dan set agreed_price
-        $quotationTotal = (float) $activeAssignments->sum('locked_price');
+        // Hitung total penawaran (vendor aktif + Biaya Jasa EO) dan set agreed_price
+        $quotationTotal = (float) $activeAssignments->sum('locked_price') + (float) ($event->eo_fee ?? 0);
         if ($quotationTotal <= 0) {
             throw ValidationException::withMessages([
                 'target_status' => ['Total penawaran tidak valid (Rp 0).'],
@@ -177,7 +194,7 @@ class KanbanTransitionService
         $pelunasanNominal = max(0, $quotationTotal - $dpNominal);
 
         $dpPayment = $event->payments()->where('payment_type', 'dp')->first();
-        if (! $dpPayment) {
+        if (!$dpPayment) {
             Payment::create([
                 'event_id' => $event->id,
                 'payment_type' => 'dp',
@@ -189,7 +206,7 @@ class KanbanTransitionService
         }
 
         $pelunasanPayment = $event->payments()->where('payment_type', 'pelunasan')->first();
-        if (! $pelunasanPayment) {
+        if (!$pelunasanPayment) {
             Payment::create([
                 'event_id' => $event->id,
                 'payment_type' => 'pelunasan',
@@ -232,7 +249,7 @@ class KanbanTransitionService
             ->where('status', 'paid')
             ->exists();
 
-        if (! $isDpPaid) {
+        if (!$isDpPaid) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat masuk ke tahap Persiapan. DP belum diverifikasi/lunas.'],
             ]);
@@ -256,9 +273,9 @@ class KanbanTransitionService
             ]);
         }
 
-        $allPaid = $payments->every(fn ($p) => $p->status === 'paid');
+        $allPaid = $payments->every(fn($p) => $p->status === 'paid');
 
-        if (! $allPaid) {
+        if (!$allPaid) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat menyelesaikan event. Masih ada pembayaran yang belum lunas.'],
             ]);

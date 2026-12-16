@@ -18,6 +18,16 @@ class EventInspectorResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $vendorsTotal = round(
+            $this->relationLoaded('vendorAssignments')
+                ? $this->vendorAssignments
+                    ->where('eo_offer_status', '!=', 'rejected')
+                    ->sum(fn ($assignment) => (float) $assignment->locked_price)
+                : 0.0,
+            2
+        );
+        $eoFee = round((float) ($this->eo_fee ?? 0), 2);
+
         return [
             'id' => $this->id,
             'event_name' => $this->event_name,
@@ -36,6 +46,7 @@ class EventInspectorResource extends JsonResource
             'lng' => $this->lng !== null ? (float) $this->lng : null,
             'guest_count' => $this->guest_count,
             'estimated_budget' => $this->estimated_budget !== null ? (float) $this->estimated_budget : null,
+            'eo_fee' => $eoFee,
             'cancellation_reason' => $this->cancellation_reason,
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
             'cancellation_request_reason' => $this->cancellation_request_reason,
@@ -53,15 +64,9 @@ class EventInspectorResource extends JsonResource
             'send_quotation_blockers' => $this->quotationBlockers(),
             'dp_percentage' => $this->dp_percentage !== null ? (float) $this->dp_percentage : 30.0,
             'vendors' => EventVendorResource::collection($this->whenLoaded('vendorAssignments', default: [])),
-            // Predikat sama dengan Event::quotation_total: baris yang ditolak vendor tidak dihitung.
-            'vendors_total' => round(
-                $this->relationLoaded('vendorAssignments')
-                    ? $this->vendorAssignments
-                        ->where('eo_offer_status', '!=', 'rejected')
-                        ->sum(fn ($assignment) => (float) $assignment->locked_price)
-                    : 0.0,
-                2
-            ),
+            // Subtotal vendor dan total gabungan (vendor + Biaya Jasa EO) mengikuti predikat Event::quotation_total.
+            'vendors_total' => $vendorsTotal,
+            'quotation_total' => round($vendorsTotal + $eoFee, 2),
         ];
     }
 }

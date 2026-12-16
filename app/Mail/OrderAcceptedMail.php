@@ -26,7 +26,7 @@ class OrderAcceptedMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "🎉 Pengajuan Acara '{$this->event->title}' Telah Diterima oleh EO - EVENTO",
+            subject: "🎉 Pengajuan Acara '{$this->event->event_name}' Telah Diterima oleh EO - EVENTO",
         );
     }
 

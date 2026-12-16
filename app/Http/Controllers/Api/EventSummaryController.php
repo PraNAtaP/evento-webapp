@@ -78,10 +78,12 @@ class EventSummaryController extends Controller
             ->whereBetween('verified_at', [$startOfMonth, $endOfMonth])
             ->sum('nominal');
 
-        // 3. Margin Kotor (agreed_price - locked_price vendor aktif) acara done di bulan terpilih
+        // 3. Margin Kotor (agreed_price - biaya paket/payout vendor aktif) acara done di bulan terpilih
         $totalVendorCost = 0.0;
         foreach ($doneEventsCurrentMonth as $event) {
-            $totalVendorCost += (float) $event->vendorAssignments->sum('locked_price');
+            foreach ($event->vendorAssignments as $assignment) {
+                $totalVendorCost += (float) ($assignment->payout_nominal ?? $assignment->getVendorHonorAmount());
+            }
         }
 
         $grossMargin = max(0.0, $recognizedRevenue - $totalVendorCost);
