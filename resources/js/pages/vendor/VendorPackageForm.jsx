@@ -193,10 +193,10 @@ export default function VendorPackageForm() {
         if (isSubmitting) return;
 
         const numericPrice = Number(form.price.replace(/,/g, ""));
-        if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+        if (!Number.isFinite(numericPrice) || numericPrice < 0) {
             await showAlert({
                 title: "Harga Tidak Valid",
-                message: "Harga paket harus lebih dari Rp 0.",
+                message: "Harga paket tidak boleh kurang dari Rp 0.",
                 type: "warning",
             });
             return;
@@ -306,293 +306,291 @@ export default function VendorPackageForm() {
                         onClick={() => navigate("/vendor/packages")}
                         className="inline-flex items-center gap-2 bg-[#FAF6F0] hover:bg-[#F2ECE3] text-[#2F3931] font-semibold px-4 py-2 rounded-xl text-xs border border-[#E8E2D7] transition shadow-2xs cursor-pointer"
                     >
-                            {/* Icon Back */}
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.5"
-                                className="w-4 h-4 text-[#657166]"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    d="M15 19l-7-7 7-7"
-                                />
-                            </svg>
+                        {/* Icon Back */}
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            className="w-4 h-4 text-[#657166]"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M15 19l-7-7 7-7"
+                            />
+                        </svg>
 
-                            <span>Kembali ke Dashboard</span>
-                        </button>
+                        <span>Kembali ke Dashboard</span>
+                    </button>
+                </div>
+
+                {/* Header Form */}
+                <div className="mb-6">
+                    <span className="inline-block text-[11px] font-bold text-[#33422A] bg-[#CFD8C4] px-3 py-0.5 rounded-full border border-[#B6C2AA] mb-1.5">
+                        Kelola Paket Jasa
+                    </span>
+
+                    <h1 className="text-xl font-extrabold text-[#2F3931] tracking-tight">
+                        {isEdit
+                            ? "Edit Paket Jasa"
+                            : "Tambah Paket Jasa"}
+                    </h1>
+
+                    <p className="text-xs text-[#738075] mt-1">
+                        Isi informasi paket jasa yang ingin
+                        ditawarkan kepada klien dan EO.
+                    </p>
+                </div>
+
+                {/* Form */}
+                <form
+                    onSubmit={handleSubmit}
+                    className="space-y-5"
+                >
+                    {/* Nama Paket */}
+                    <div>
+                        <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
+                            Nama Paket
+                        </label>
+
+                        <input
+                            type="text"
+                            name="package_name"
+                            value={form.package_name}
+                            onChange={handleChange}
+                            required
+                            className="w-full border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl px-3.5 py-2.5 text-sm text-[#2F3931] focus:outline-none focus:ring-2 focus:ring-[#99CDD8] focus:border-[#99CDD8] transition"
+                            placeholder="Contoh: Paket Dekorasi Pernikahan"
+                        />
                     </div>
 
-                    {/* Header Form */}
-                    <div className="mb-6">
-                        <span className="inline-block text-[11px] font-bold text-[#33422A] bg-[#CFD8C4] px-3 py-0.5 rounded-full border border-[#B6C2AA] mb-1.5">
-                            Kelola Paket Jasa
-                        </span>
+                    {/* Deskripsi */}
+                    <div>
+                        <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
+                            Deskripsi
+                        </label>
 
-                        <h1 className="text-xl font-extrabold text-[#2F3931] tracking-tight">
-                            {isEdit
-                                ? "Edit Paket Jasa"
-                                : "Tambah Paket Jasa"}
-                        </h1>
-
-                        <p className="text-xs text-[#738075] mt-1">
-                            Isi informasi paket jasa yang ingin
-                            ditawarkan kepada klien dan EO.
-                        </p>
+                        <textarea
+                            name="description"
+                            value={form.description}
+                            onChange={handleChange}
+                            required
+                            rows="3"
+                            className="w-full border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl px-3.5 py-2.5 text-sm text-[#2F3931] focus:outline-none focus:ring-2 focus:ring-[#99CDD8] focus:border-[#99CDD8] resize-none transition"
+                            placeholder="Deskripsi paket jasa"
+                        />
                     </div>
 
-                    {/* Form */}
-                    <form
-                        onSubmit={handleSubmit}
-                        className="space-y-5"
-                    >
+                    {/* Harga */}
+                    <div>
+                        <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
+                            Harga
+                        </label>
 
-                        {/* Nama Paket */}
-                        <div>
-                            <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
-                                Nama Paket
-                            </label>
+                        <div className="relative">
+                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#738075]">
+                                Rp
+                            </span>
 
                             <input
                                 type="text"
-                                name="package_name"
-                                value={form.package_name}
+                                name="price"
+                                value={form.price}
                                 onChange={handleChange}
                                 required
-                                className="w-full border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl px-3.5 py-2.5 text-sm text-[#2F3931] focus:outline-none focus:ring-2 focus:ring-[#99CDD8] focus:border-[#99CDD8] transition"
-                                placeholder="Contoh: Paket Dekorasi Pernikahan"
+                                inputMode="numeric"
+                                className="w-full border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#2F3931] focus:outline-none focus:ring-2 focus:ring-[#99CDD8] focus:border-[#99CDD8] transition font-medium"
+                                placeholder="5,000,000"
                             />
                         </div>
+                    </div>
 
-                        {/* Deskripsi */}
-                        <div>
-                            <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
-                                Deskripsi
-                            </label>
+                    {/* Foto Paket */}
+                    <div>
+                        <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
+                            Foto Paket
+                        </label>
 
-                            <textarea
-                                name="description"
-                                value={form.description}
-                                onChange={handleChange}
-                                required
-                                rows="3"
-                                className="w-full border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl px-3.5 py-2.5 text-sm text-[#2F3931] focus:outline-none focus:ring-2 focus:ring-[#99CDD8] focus:border-[#99CDD8] resize-none transition"
-                                placeholder="Deskripsi paket jasa"
-                            />
-                        </div>
+                        <div className="flex items-center gap-2">
+                            {/* Nama file */}
+                            <div className="flex-1 border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl px-3.5 py-2.5 text-xs text-[#738075] min-h-[42px] flex items-center">
+                                {form.image ||
+                                form.images.length > 0
+                                    ? [
+                                          form.image,
+                                          ...form.images,
+                                      ]
+                                          .filter(Boolean)
+                                          .map(
+                                              (file) => file.name
+                                          )
+                                          .join(", ")
+                                    : "Belum ada foto dipilih"}
+                            </div>
 
-                        {/* Harga */}
-                        <div>
-                            <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
-                                Harga
-                            </label>
-
-                            <div className="relative">
-                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#738075]">
-                                    Rp
-                                </span>
+                            {/* Tombol pilih foto */}
+                            <label className="border border-[#E8E2D7] bg-[#DAEBE3] hover:bg-[#cbe0d7] text-[#2F3931] rounded-xl px-4 py-2.5 text-xs font-bold cursor-pointer min-h-[42px] flex items-center transition shadow-2xs">
+                                Pilih Foto
 
                                 <input
-                                    type="text"
-                                    name="price"
-                                    value={form.price}
-                                    onChange={handleChange}
-                                    required
-                                    inputMode="numeric"
-                                    className="w-full border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#2F3931] focus:outline-none focus:ring-2 focus:ring-[#99CDD8] focus:border-[#99CDD8] transition font-medium"
-                                    placeholder="5,000,000"
+                                    type="file"
+                                    name="image"
+                                    accept="image/*"
+                                    multiple
+                                    onChange={handleImageChange}
+                                    className="hidden"
                                 />
-                            </div>
+                            </label>
                         </div>
 
-                        {/* Foto Paket */}
-                        <div>
-                            <label className="block text-xs font-bold text-[#2F3931] mb-1.5">
-                                Foto Paket
-                            </label>
+                        <p className="text-[11px] text-[#738075] mt-1">
+                            Bisa memilih beberapa foto sekaligus.
+                            Maksimal 2 MB per foto. Format gambar (JPG, PNG).
+                        </p>
 
-                            <div className="flex items-center gap-2">
-
-                                {/* Nama file */}
-                                <div className="flex-1 border border-[#E8E2D7] bg-[#FAF6F0]/40 rounded-xl px-3.5 py-2.5 text-xs text-[#738075] min-h-[42px] flex items-center">
-                                    {form.image ||
-                                    form.images.length > 0
-                                        ? [
-                                              form.image,
-                                              ...form.images,
-                                          ]
-                                              .filter(Boolean)
-                                              .map(
-                                                  (file) => file.name
-                                              )
-                                              .join(", ")
-                                        : "Belum ada foto dipilih"}
-                                </div>
-
-                                {/* Tombol pilih foto */}
-                                <label className="border border-[#E8E2D7] bg-[#DAEBE3] hover:bg-[#cbe0d7] text-[#2F3931] rounded-xl px-4 py-2.5 text-xs font-bold cursor-pointer min-h-[42px] flex items-center transition shadow-2xs">
-                                    Pilih Foto
-
-                                    <input
-                                        type="file"
-                                        name="image"
-                                        accept="image/*"
-                                        multiple
-                                        onChange={handleImageChange}
-                                        className="hidden"
-                                    />
-                                </label>
-                            </div>
-
-                            <p className="text-[11px] text-[#738075] mt-1">
-                                Bisa memilih beberapa foto sekaligus.
-                                Maksimal 2 MB per foto. Format gambar (JPG, PNG).
-                            </p>
-
-                            {/* Foto lama saat edit */}
-                            {isEdit &&
-                                existingImages.length > 0 && (
-                                    <div className="mt-4">
-                                        <p className="text-xs font-bold text-[#2F3931] mb-2">
-                                            Foto Saat Ini
-                                        </p>
-
-                                        <div className="flex flex-wrap gap-3">
-                                            {existingImages.map(
-                                                (image) => (
-                                                    <div
-                                                        key={image.id}
-                                                        className="relative"
-                                                    >
-                                                        <img
-                                                            src={image.image_url}
-                                                            alt="Foto paket"
-                                                            onClick={() =>
-                                                                setSelectedImage(
-                                                                    image.image_url
-                                                                )
-                                                            }
-                                                            className="w-20 h-20 object-cover rounded-xl border border-[#E8E2D7] cursor-pointer hover:opacity-85 transition shadow-2xs"
-                                                        />
-
-                                                        {/* Tombol hapus foto lama */}
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleRemoveExistingImage(image)
-                                                            }
-                                                            className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shadow cursor-pointer"
-                                                            title="Hapus foto"
-                                                        >
-                                                            ×
-                                                        </button>
-                                                    </div>
-                                                )
-                                            )}
-                                        </div>
-
-                                        <p className="text-[11px] text-[#738075] mt-2">
-                                            Klik foto untuk melihat ukuran penuh.
-                                            Klik tombol × untuk menghapus foto.
-                                        </p>
-                                    </div>
-                                )}
-
-                            {/* Foto baru yang dipilih */}
-                            {(form.image || form.images.length > 0) && (
+                        {/* Foto lama saat edit */}
+                        {isEdit &&
+                            existingImages.length > 0 && (
                                 <div className="mt-4">
                                     <p className="text-xs font-bold text-[#2F3931] mb-2">
-                                        Foto Baru yang Dipilih
+                                        Foto Saat Ini
                                     </p>
 
                                     <div className="flex flex-wrap gap-3">
-                                        {[
-                                            ...(form.image ? [form.image] : []),
-                                            ...form.images,
-                                        ].map((file, index) => (
-                                            <div
-                                                key={`${file.name}-${index}`}
-                                                className="relative w-20 min-h-20 border border-[#E8E2D7] bg-[#FAF6F0] rounded-xl p-2 flex items-center justify-center"
-                                            >
-                                                <span className="text-[10px] text-center break-all">
-                                                    {file.name}
-                                                </span>
-
-                                                {/* Tombol hapus foto baru */}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        handleRemoveNewImage(index)
-                                                    }
-                                                    className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shadow cursor-pointer"
-                                                    title="Hapus foto"
+                                        {existingImages.map(
+                                            (image) => (
+                                                <div
+                                                    key={image.id}
+                                                    className="relative"
                                                 >
-                                                    ×
-                                                </button>
-                                            </div>
-                                        ))}
+                                                    <img
+                                                        src={image.image_url}
+                                                        alt="Foto paket"
+                                                        onClick={() =>
+                                                            setSelectedImage(
+                                                                image.image_url
+                                                            )
+                                                        }
+                                                        className="w-20 h-20 object-cover rounded-xl border border-[#E8E2D7] cursor-pointer hover:opacity-85 transition shadow-2xs"
+                                                    />
+
+                                                    {/* Tombol hapus foto lama */}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            handleRemoveExistingImage(image)
+                                                        }
+                                                        className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shadow cursor-pointer"
+                                                        title="Hapus foto"
+                                                    >
+                                                        ×
+                                                    </button>
+                                                </div>
+                                            )
+                                        )}
                                     </div>
+
+                                    <p className="text-[11px] text-[#738075] mt-2">
+                                        Klik foto untuk melihat ukuran penuh.
+                                        Klik tombol × untuk menghapus foto.
+                                    </p>
                                 </div>
                             )}
-                        </div>
 
-                        {/* Tombol Simpan */}
-                        <div className="pt-3">
-                            <button
-                                type="submit"
-                                disabled={isSubmitting}
-                                className={`bg-[#657166] text-white text-xs font-bold px-6 py-2.5 rounded-xl border border-[#525C53] transition shadow-xs ${
-                                    isSubmitting
-                                        ? "opacity-70 cursor-not-allowed"
-                                        : "hover:bg-[#556056] cursor-pointer"
-                                }`}
-                            >
-                                {isSubmitting
-                                    ? "Menyimpan..."
-                                    : isEdit
-                                        ? "Update Paket"
-                                        : "Tambah Paket"}
-                            </button>
-                        </div>
-                    </form>
+                        {/* Foto baru yang dipilih */}
+                        {(form.image || form.images.length > 0) && (
+                            <div className="mt-4">
+                                <p className="text-xs font-bold text-[#2F3931] mb-2">
+                                    Foto Baru yang Dipilih
+                                </p>
 
-                    {/* Popup Foto */}
-                    {selectedImage && (
+                                <div className="flex flex-wrap gap-3">
+                                    {[
+                                        ...(form.image ? [form.image] : []),
+                                        ...form.images,
+                                    ].map((file, index) => (
+                                        <div
+                                            key={`${file.name}-${index}`}
+                                            className="relative w-20 min-h-20 border border-[#E8E2D7] bg-[#FAF6F0] rounded-xl p-2 flex items-center justify-center"
+                                        >
+                                            <span className="text-[10px] text-center break-all">
+                                                {file.name}
+                                            </span>
+
+                                            {/* Tombol hapus foto baru */}
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleRemoveNewImage(index)
+                                                }
+                                                className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shadow cursor-pointer"
+                                                title="Hapus foto"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Tombol Simpan */}
+                    <div className="pt-3">
+                        <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className={`bg-[#657166] text-white text-xs font-bold px-6 py-2.5 rounded-xl border border-[#525C53] transition shadow-xs ${
+                                isSubmitting
+                                    ? "opacity-70 cursor-not-allowed"
+                                    : "hover:bg-[#556056] cursor-pointer"
+                            }`}
+                        >
+                            {isSubmitting
+                                ? "Menyimpan..."
+                                : isEdit
+                                    ? "Update Paket"
+                                    : "Tambah Paket"}
+                        </button>
+                    </div>
+                </form>
+
+                {/* Popup Foto */}
+                {selectedImage && (
+                    <div
+                        className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
+                        onClick={() =>
+                            setSelectedImage(null)
+                        }
+                    >
                         <div
-                            className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
-                            onClick={() =>
-                                setSelectedImage(null)
+                            className="relative bg-white rounded-xl p-4 max-w-2xl max-h-[90vh]"
+                            onClick={(e) =>
+                                e.stopPropagation()
                             }
                         >
-                            <div
-                                className="relative bg-white rounded-xl p-4 max-w-2xl max-h-[90vh]"
-                                onClick={(e) =>
-                                    e.stopPropagation()
-                                }
+                            {/* Tombol Close */}
+                            <button
+                                type="button"
+                                onClick={() => setSelectedImage(null)}
+                                className="absolute -top-3 -right-3 bg-white text-[#2F3931] hover:text-black w-8 h-8 rounded-full shadow border border-[#E8E2D7] flex items-center justify-center text-lg font-bold cursor-pointer"
+                                aria-label="Tutup foto"
                             >
-                                {/* Tombol Close */}
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedImage(null)}
-                                    className="absolute -top-3 -right-3 bg-white text-[#2F3931] hover:text-black w-8 h-8 rounded-full shadow border border-[#E8E2D7] flex items-center justify-center text-lg font-bold cursor-pointer"
-                                    aria-label="Tutup foto"
-                                >
-                                    &times;
-                                </button>
+                                &times;
+                            </button>
 
-                                {/* Foto */}
-                                <img
-                                    src={selectedImage}
-                                    alt="Foto Paket"
-                                    className="max-w-full max-h-[80vh] object-contain rounded-lg"
-                                />
-                            </div>
+                            {/* Foto */}
+                            <img
+                                src={selectedImage}
+                                alt="Foto Paket"
+                                className="max-w-full max-h-[80vh] object-contain rounded-lg"
+                            />
                         </div>
-                    )}
-                </div>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

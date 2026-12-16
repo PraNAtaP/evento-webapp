@@ -50,7 +50,7 @@ class VendorPackageController extends Controller
         $validated = $request->validate([
             'package_name' => ['required', 'string', 'max:150'],
             'description' => ['required', 'string'],
-            'price' => ['required', 'numeric', 'gt:0'],
+            'price' => ['required', 'numeric', 'gte:0'],
 
             // Foto utama
             'image' => ['nullable', 'image', 'max:2048'],
@@ -59,7 +59,7 @@ class VendorPackageController extends Controller
             'images' => ['nullable', 'array'],
             'images.*' => ['image', 'max:2048'],
         ], [
-            'price.gt' => 'Harga paket harus lebih dari Rp 0.',
+            'price.gte' => 'Harga paket tidak boleh kurang dari Rp 0.',
         ]);
 
         // Data paket tanpa foto
@@ -135,7 +135,7 @@ class VendorPackageController extends Controller
         $validated = $request->validate([
             'package_name' => ['required', 'string', 'max:150'],
             'description' => ['required', 'string'],
-            'price' => ['required', 'numeric', 'gt:0'],
+            'price' => ['required', 'numeric', 'gte:0'],
 
             // Foto utama baru
             'image' => ['nullable', 'image', 'max:2048'],
@@ -149,7 +149,7 @@ class VendorPackageController extends Controller
             'keep_images.*' => ['integer'],
             'remove_main_image' => ['nullable', 'boolean'],
         ], [
-            'price.gt' => 'Harga paket harus lebih dari Rp 0.',
+            'price.gte' => 'Harga paket tidak boleh kurang dari Rp 0.',
         ]);
 
         // Update informasi paket
