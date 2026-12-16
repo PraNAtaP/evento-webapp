@@ -65,7 +65,7 @@ export default function AdminClientPage() {
             const response = await api.get("/admin/clients/deleted");
             return response.data;
         },
-        enabled: activeTab === "deleted",
+        enabled: true,
     });
 
     const clients = Array.isArray(data?.data)
