@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Printer, X, ShieldCheck, Check, Clock, Upload, DollarSign, Building } from "lucide-react";
 import api from "../../api/axios";
 
 export default function VendorPayoutModal({ assignmentId, isEo = false, onClose, onSuccess }) {
     const queryClient = useQueryClient();
+    const proofInputId = useId();
     const [nominal, setNominal] = useState("");
     const [note, setNote] = useState("");
     const [proofFile, setProofFile] = useState(null);
@@ -296,14 +297,15 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                                     </div>
 
                                     <div>
-                                        <label className="text-[11px] font-bold text-[#556056] block mb-1">
+                                        <label htmlFor={proofInputId} className="text-[11px] font-bold text-[#556056] block mb-1">
                                             Unggah Struk Bukti Transfer (Opsional):
                                         </label>
                                         <input
+                                            id={proofInputId}
                                             type="file"
                                             accept="image/*"
                                             onChange={(e) => setProofFile(e.target.files[0])}
-                                            className="w-full text-xs text-[#738075]"
+                                            className="block w-full rounded-xl border border-[#E8E2D7] bg-white p-2 text-xs text-[#2F3931] file:mr-3 file:rounded-lg file:border-0 file:bg-[#DAEBE3] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#2C483D] hover:file:bg-[#CFD8C4] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#657166]"
                                         />
                                     </div>
 
