@@ -19,6 +19,8 @@ class KanbanTransitionTest extends TestCase
 
     protected User $client;
 
+    protected User $vendorUser;
+
     protected Vendor $vendor;
 
     protected VendorPackage $package;
@@ -30,9 +32,9 @@ class KanbanTransitionTest extends TestCase
         $this->eo = User::factory()->eo()->create();
         $this->client = User::factory()->client()->create();
 
-        $vendorUser = User::factory()->vendor()->create();
+        $this->vendorUser = User::factory()->vendor()->create();
         $this->vendor = Vendor::create([
-            'user_id' => $vendorUser->id,
+            'user_id' => $this->vendorUser->id,
             'business_name' => 'Dekor Cantik',
             'category' => 'Decoration',
             'contact_number' => '0812345678',
@@ -72,10 +74,33 @@ class KanbanTransitionTest extends TestCase
 
     public function test_non_eo_cannot_fetch_kanban_events(): void
     {
-        $response = $this->actingAs($this->client, 'sanctum')
-            ->getJson('/api/admin/kanban');
+        $this->actingAs($this->client, 'sanctum')
+            ->getJson('/api/admin/kanban')
+            ->assertForbidden();
 
-        $response->assertForbidden();
+        $this->actingAs($this->vendorUser, 'sanctum')
+            ->getJson('/api/admin/kanban')
+            ->assertForbidden();
+    }
+
+    public function test_non_eo_cannot_move_kanban_event(): void
+    {
+        $event = Event::factory()->create([
+            'client_id' => $this->client->id,
+            'kanban_status' => 'request',
+        ]);
+
+        $this->actingAs($this->client, 'sanctum')
+            ->patchJson("/api/admin/kanban/{$event->id}/move", [
+                'target_status' => 'drafting_quotation',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($this->vendorUser, 'sanctum')
+            ->patchJson("/api/admin/kanban/{$event->id}/move", [
+                'target_status' => 'drafting_quotation',
+            ])
+            ->assertForbidden();
     }
 
     public function test_transition_from_request_to_drafting_quotation(): void

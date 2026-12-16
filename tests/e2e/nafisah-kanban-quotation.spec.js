@@ -171,4 +171,37 @@ test.describe.serial("Pengujian E2E Bagian Nafisah - Kanban, Penugasan Vendor, P
         await expect(page.getByText(/Pendapatan Selesai Diakui/i).first()).toBeVisible();
         await expect(page.getByText(/Kas Masuk Terverifikasi/i).first()).toBeVisible();
     });
+
+    test("NF06. Klien dan Vendor tidak dapat mengakses frontend Kanban (/admin/kanban maupun /kanban)", async ({ page }) => {
+        // 1. Role Klien
+        await login(page, CLIENT_EMAIL);
+
+        await page.goto("/admin/kanban");
+        await expect(page).toHaveURL(/\/client\/dashboard/);
+        await expect(page.getByText(/Papan Kanban Acara/i)).toHaveCount(0);
+
+        await page.goto("/kanban");
+        await expect(page.getByRole("heading", { name: /Halaman Tidak Ditemukan/i })).toBeVisible();
+        await expect(page.getByText(/Papan Kanban Acara/i)).toHaveCount(0);
+
+        // 2. Role Vendor
+        await page.evaluate(() => localStorage.clear());
+        await login(page, "vendor.aroma@evento.test");
+
+        await page.goto("/admin/kanban");
+        await expect(page).toHaveURL(/\/vendor\/dashboard/);
+        await expect(page.getByText(/Papan Kanban Acara/i)).toHaveCount(0);
+
+        await page.goto("/kanban");
+        await expect(page.getByRole("heading", { name: /Halaman Tidak Ditemukan/i })).toBeVisible();
+        await expect(page.getByText(/Papan Kanban Acara/i)).toHaveCount(0);
+
+        // 3. Role EO tetap dapat mengakses /admin/kanban
+        await page.evaluate(() => localStorage.clear());
+        await login(page, EO_EMAIL);
+
+        await page.goto("/admin/kanban");
+        await expect(page).toHaveURL(/\/admin\/kanban/);
+        await expect(page.getByText(/Papan Kanban Acara/i)).toBeVisible();
+    });
 });
