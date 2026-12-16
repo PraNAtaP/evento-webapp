@@ -24,6 +24,17 @@ export const CATEGORY_CONFIG = {
 };
 
 /**
+ * Menormalisasi nomor telepon ke format digit wa.me (contoh: 0812-3456-7890 -> 6281234567890)
+ */
+export const normalizeWhatsAppPhone = (rawPhone, fallback = "6281234567890") => {
+    const digits = String(rawPhone || "").replace(/\D/g, "");
+    if (!digits) return fallback;
+    if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+    if (digits.startsWith("8")) return `62${digits}`;
+    return digits;
+};
+
+/**
  * Helper menghasilkan URL WhatsApp dengan template pesan konsultasi pemesanan mendadak
  */
 export const generateWhatsAppUrl = ({
@@ -31,10 +42,11 @@ export const generateWhatsAppUrl = ({
     category = "wedding",
     targetDate = "",
 }) => {
+    const cleanPhone = normalizeWhatsAppPhone(phone);
     const config = CATEGORY_CONFIG[category] || { label: category, minDays: 0 };
     const dateFormatted = targetDate ? ` pada tanggal ${targetDate}` : "";
     const text = `Halo Admin EO Evento, saya ingin konsultasi pemesanan acara mendadak kurang dari batas waktu persiapan untuk kategori ${config.label}${dateFormatted}. Apakah masih ada slot darurat yang tersedia?`;
-    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 };
 
 /**
@@ -124,6 +136,7 @@ export default function BookingCalendar({
     selectRange = false,
     category = "wedding",
     eoMode = false,
+    eoPhone,
     onBookedDateClick,
     onRangeConflict,
     onEmergencyBookingNotice,
@@ -394,6 +407,7 @@ export default function BookingCalendar({
                         <div className="flex items-center gap-2 shrink-0">
                             <a
                                 href={generateWhatsAppUrl({
+                                    phone: eoPhone,
                                     category,
                                     targetDate: emergencyNotice.formattedDate || emergencyNotice.rawDate,
                                 })}

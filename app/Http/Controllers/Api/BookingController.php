@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBookingRequest;
 use App\Models\Event;
+use App\Models\User;
 use App\Services\AdminNotificationService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -14,6 +15,60 @@ use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
 {
+    /**
+     * Nomor WhatsApp default jika belum ada akun EO yang mengisi nomor telepon di profil.
+     */
+    private const DEFAULT_EO_WHATSAPP = '6281234567890';
+
+    /**
+     * Mengembalikan nomor WhatsApp EO terbaru yang diperbarui di profil (dengan fallback default).
+     */
+    public function eoContact(): JsonResponse
+    {
+        $eo = User::query()
+            ->where('role', 'eo')
+            ->whereNotNull('phone')
+            ->where('phone', '!=', '')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->first(['id', 'name', 'phone']);
+
+        $normalized = $this->normalizeWhatsAppPhone($eo?->phone);
+        $isFallback = $normalized === null;
+
+        return response()->json([
+            'phone' => $normalized ?? self::DEFAULT_EO_WHATSAPP,
+            'display_phone' => $eo?->phone,
+            'eo_name' => $eo?->name ?? 'Admin EO Evento',
+            'is_fallback' => $isFallback,
+        ]);
+    }
+
+    /**
+     * Menormalisasi nomor telepon Indonesia ke format digit WhatsApp (contoh: 0812-345 -> 62812345).
+     */
+    private function normalizeWhatsAppPhone(?string $rawPhone): ?string
+    {
+        if (! $rawPhone) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', $rawPhone);
+        if (! $digits) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            return '62'.substr($digits, 1);
+        }
+
+        if (str_starts_with($digits, '8')) {
+            return '62'.$digits;
+        }
+
+        return $digits;
+    }
+
     /**
      * Mengembalikan daftar tanggal yang sudah dibooking dalam format JSON (array tanggal).
      * Mendukung rentang tanggal acara multi-day.
