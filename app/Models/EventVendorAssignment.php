@@ -35,8 +35,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'payout_proof_url',
     'payout_receipt_number',
     'payout_note',
+    'payout_snapshot',
 ])]
-#[Hidden(['notes', 'package_price'])]
+#[Hidden(['notes', 'package_price', 'payout_snapshot'])]
 class EventVendorAssignment extends Model
 {
     /** @use HasFactory<EventVendorAssignmentFactory> */
@@ -87,6 +88,7 @@ class EventVendorAssignment extends Model
             'package_price' => 'decimal:2',
             'payout_nominal' => 'decimal:2',
             'payout_at' => 'datetime',
+            'payout_snapshot' => 'array',
         ];
     }
 

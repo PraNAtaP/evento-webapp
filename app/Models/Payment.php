@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +20,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'rejection_note',
     'verified_by',
     'verified_at',
+    'invoice_snapshot',
+    'receipt_snapshot',
 ])]
+#[Hidden(['invoice_snapshot', 'receipt_snapshot'])]
 class Payment extends Model
 {
     use HasFactory;
@@ -60,6 +64,8 @@ class Payment extends Model
             'nominal' => 'decimal:2',
             'verified_at' => 'datetime',
             'due_date' => 'date',
+            'invoice_snapshot' => 'array',
+            'receipt_snapshot' => 'array',
         ];
     }
 

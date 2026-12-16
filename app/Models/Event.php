@@ -318,6 +318,13 @@ class Event extends Model
         return $this->kanban_status === self::VENDOR_MANAGEABLE_STATUS && empty($this->quotationBlockers());
     }
 
+    public function canRevealVendorIdentity(): bool
+    {
+        return in_array($this->kanban_status, ['on_progress', 'done'], true)
+            || $this->loadMissing('payments')->payments
+                ->where('payment_type', 'dp')->where('status', 'paid')->isNotEmpty();
+    }
+
     /**
      * Get payments associated with this event.
      *

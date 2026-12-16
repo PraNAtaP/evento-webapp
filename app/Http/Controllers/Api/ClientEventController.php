@@ -38,8 +38,7 @@ class ClientEventController extends Controller
 
         // Vendor Masking: Buka identitas vendor hanya jika DP sudah dibayar / acara sudah masuk tahap on_progress / done
         $events->each(function ($event) {
-            $isDpPaid = in_array($event->kanban_status, ['on_progress', 'done'], true)
-                || $event->payments->where('payment_type', 'dp')->where('status', 'paid')->isNotEmpty();
+            $isDpPaid = $event->canRevealVendorIdentity();
 
             $event->is_vendor_unmasked = $isDpPaid;
 
@@ -80,8 +79,7 @@ class ClientEventController extends Controller
             'payments',
         ]);
 
-        $isDpPaid = in_array($event->kanban_status, ['on_progress', 'done'], true)
-            || $event->payments->where('payment_type', 'dp')->where('status', 'paid')->isNotEmpty();
+        $isDpPaid = $event->canRevealVendorIdentity();
 
         $event->is_vendor_unmasked = $isDpPaid;
 

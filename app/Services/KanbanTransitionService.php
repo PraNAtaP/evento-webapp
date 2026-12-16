@@ -8,6 +8,8 @@ use Illuminate\Validation\ValidationException;
 
 class KanbanTransitionService
 {
+    public function __construct(private TransactionDocumentSnapshot $documents) {}
+
     /**
      * Alur urutan langkah kanban yang valid.
      */
@@ -36,7 +38,7 @@ class KanbanTransitionService
         }
 
         // Cek apakah target status terdaftar
-        if (!in_array($targetStatus, self::WORKFLOW_STAGES, true)) {
+        if (! in_array($targetStatus, self::WORKFLOW_STAGES, true)) {
             throw ValidationException::withMessages([
                 'target_status' => ["Status target '{$targetStatus}' tidak valid."],
             ]);
@@ -127,14 +129,14 @@ class KanbanTransitionService
 
         $assignments = $event->vendorAssignments;
 
-        $hasAccepted = $assignments->contains(fn($a) => $a->eo_offer_status === 'accepted');
-        if (!$hasAccepted) {
+        $hasAccepted = $assignments->contains(fn ($a) => $a->eo_offer_status === 'accepted');
+        if (! $hasAccepted) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat mengirim penawaran. Minimal 1 vendor harus menerima tawaran (accepted).'],
             ]);
         }
 
-        $hasPending = $assignments->contains(fn($a) => $a->eo_offer_status === 'pending');
+        $hasPending = $assignments->contains(fn ($a) => $a->eo_offer_status === 'pending');
         if ($hasPending) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat mengirim penawaran. Masih ada tawaran vendor yang belum dikonfirmasi (pending).'],
@@ -169,8 +171,8 @@ class KanbanTransitionService
         }
 
         // Cek semua assignment aktif harus disetujui klien
-        $allApproved = $activeAssignments->every(fn($a) => $a->client_approval === 'approved');
-        if (!$allApproved) {
+        $allApproved = $activeAssignments->every(fn ($a) => $a->client_approval === 'approved');
+        if (! $allApproved) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat melanjutkan ke Menunggu DP. Klien belum menyetujui seluruh penawaran vendor.'],
             ]);
@@ -193,31 +195,35 @@ class KanbanTransitionService
         $dpNominal = round(($quotationTotal * $dpPercent) / 100);
         $pelunasanNominal = max(0, $quotationTotal - $dpNominal);
 
+        $invoiceSnapshot = $this->documents->invoice($event);
+
         $dpPayment = $event->payments()->where('payment_type', 'dp')->first();
-        if (!$dpPayment) {
+        if (! $dpPayment) {
             Payment::create([
                 'event_id' => $event->id,
                 'payment_type' => 'dp',
                 'nominal' => $dpNominal,
                 'status' => 'unpaid',
+                'invoice_snapshot' => $invoiceSnapshot,
             ]);
         } elseif ($dpPayment->status === 'unpaid') {
-            $dpPayment->update(['nominal' => $dpNominal]);
+            $dpPayment->update(['nominal' => $dpNominal, 'invoice_snapshot' => $invoiceSnapshot]);
         }
 
         $pelunasanPayment = $event->payments()->where('payment_type', 'pelunasan')->first();
-        if (!$pelunasanPayment) {
+        if (! $pelunasanPayment) {
             Payment::create([
                 'event_id' => $event->id,
                 'payment_type' => 'pelunasan',
                 'nominal' => $pelunasanNominal,
                 'status' => 'unpaid',
+                'invoice_snapshot' => $invoiceSnapshot,
             ]);
         } elseif ($pelunasanPayment->status === 'unpaid') {
             $actualPelunasan = ($dpPayment && $dpPayment->status === 'paid')
                 ? max(0, $quotationTotal - (float) $dpPayment->nominal)
                 : $pelunasanNominal;
-            $pelunasanPayment->update(['nominal' => $actualPelunasan]);
+            $pelunasanPayment->update(['nominal' => $actualPelunasan, 'invoice_snapshot' => $invoiceSnapshot]);
         }
     }
 
@@ -249,7 +255,7 @@ class KanbanTransitionService
             ->where('status', 'paid')
             ->exists();
 
-        if (!$isDpPaid) {
+        if (! $isDpPaid) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat masuk ke tahap Persiapan. DP belum diverifikasi/lunas.'],
             ]);
@@ -273,9 +279,9 @@ class KanbanTransitionService
             ]);
         }
 
-        $allPaid = $payments->every(fn($p) => $p->status === 'paid');
+        $allPaid = $payments->every(fn ($p) => $p->status === 'paid');
 
-        if (!$allPaid) {
+        if (! $allPaid) {
             throw ValidationException::withMessages([
                 'target_status' => ['Tidak dapat menyelesaikan event. Masih ada pembayaran yang belum lunas.'],
             ]);
