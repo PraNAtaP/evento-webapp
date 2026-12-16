@@ -225,6 +225,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Booking Acara (Modul Klien - Dian)
+    Route::get('/eo-contact', [BookingController::class, 'eoContact'])
+        ->name('api.eo-contact');
     Route::get('/bookings/booked-dates', [BookingController::class, 'bookedDates'])
         ->name('api.bookings.booked-dates');
     Route::post('/bookings', [BookingController::class, 'store'])

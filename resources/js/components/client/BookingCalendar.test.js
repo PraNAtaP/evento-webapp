@@ -5,6 +5,7 @@ import {
     formatDateToDMY,
     formatDateToYMD,
     generateWhatsAppUrl,
+    normalizeWhatsAppPhone,
 } from "./BookingCalendar";
 
 describe("CATEGORY_CONFIG", () => {
@@ -69,6 +70,21 @@ describe("checkRangeOverlap", () => {
     });
 });
 
+describe("normalizeWhatsAppPhone", () => {
+    it("menormalisasi format lokal 08xx, +62, spasi, dan strip menjadi 628xx", () => {
+        expect(normalizeWhatsAppPhone("0812-3456-7890")).toBe("6281234567890");
+        expect(normalizeWhatsAppPhone("+62 813-9876-5432")).toBe("6281398765432");
+        expect(normalizeWhatsAppPhone("81511223344")).toBe("6281511223344");
+    });
+
+    it("mengembalikan nomor fallback bila input kosong atau tidak memiliki digit", () => {
+        expect(normalizeWhatsAppPhone("")).toBe("6281234567890");
+        expect(normalizeWhatsAppPhone(null)).toBe("6281234567890");
+        expect(normalizeWhatsAppPhone(undefined)).toBe("6281234567890");
+        expect(normalizeWhatsAppPhone("---")).toBe("6281234567890");
+    });
+});
+
 describe("generateWhatsAppUrl", () => {
     it("membentuk tautan wa.me dengan kategori dan tanggal ter-encode", () => {
         const url = generateWhatsAppUrl({
@@ -80,5 +96,21 @@ describe("generateWhatsAppUrl", () => {
         expect(url).toMatch(/^https:\/\/wa\.me\/6281234567890\?text=/);
         expect(decodeURIComponent(url)).toContain("Wedding");
         expect(decodeURIComponent(url)).toContain("20/12/2026");
+    });
+
+    it("menormalisasi nomor dinamis EO dari format lokal dan memakai fallback bila kosong", () => {
+        const dynamicUrl = generateWhatsAppUrl({
+            phone: "0813-9876-5432",
+            category: "seminar",
+        });
+        expect(dynamicUrl).toMatch(/^https:\/\/wa\.me\/6281398765432\?text=/);
+        expect(decodeURIComponent(dynamicUrl)).toContain("Seminar");
+
+        const fallbackUrl = generateWhatsAppUrl({
+            phone: undefined,
+            category: "birthday",
+        });
+        expect(fallbackUrl).toMatch(/^https:\/\/wa\.me\/6281234567890\?text=/);
+        expect(decodeURIComponent(fallbackUrl)).toContain("Birthday");
     });
 });

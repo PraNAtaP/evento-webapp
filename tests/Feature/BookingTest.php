@@ -435,4 +435,82 @@ class BookingTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['lat', 'lng']);
     }
+
+    /**
+     * Memastikan endpoint /api/eo-contact mengembalikan nomor WhatsApp EO yang paling terakhir diperbarui.
+     */
+    public function test_eo_contact_returns_most_recently_updated_eo_phone_normalized(): void
+    {
+        $client = User::factory()->client()->create();
+
+        $olderEo = User::factory()->eo()->create([
+            'name' => 'EO Lama',
+            'phone' => '081111111111',
+        ]);
+        $olderEo->forceFill(['updated_at' => now()->subDay()])->saveQuietly();
+
+        $latestEo = User::factory()->eo()->create([
+            'name' => 'EO Terbaru',
+            'phone' => '0813-9876-5432',
+        ]);
+        $latestEo->forceFill(['updated_at' => now()])->saveQuietly();
+
+        $this->actingAs($client, 'sanctum')
+            ->getJson('/api/eo-contact')
+            ->assertOk()
+            ->assertJsonPath('phone', '6281398765432')
+            ->assertJsonPath('eo_name', 'EO Terbaru')
+            ->assertJsonPath('is_fallback', false);
+    }
+
+    /**
+     * Memastikan endpoint /api/eo-contact menggunakan nomor fallback jika belum ada EO yang mengisi nomor telepon.
+     */
+    public function test_eo_contact_falls_back_to_default_when_no_eo_has_phone(): void
+    {
+        $client = User::factory()->client()->create();
+        User::factory()->eo()->create(['phone' => null]);
+
+        $this->actingAs($client, 'sanctum')
+            ->getJson('/api/eo-contact')
+            ->assertOk()
+            ->assertJsonPath('phone', '6281234567890')
+            ->assertJsonPath('is_fallback', true);
+    }
+
+    /**
+     * Memastikan perubahan nomor telepon EO lewat endpoint /api/profile langsung tercermin di /api/eo-contact.
+     */
+    public function test_eo_contact_updates_dynamically_after_eo_updates_profile_phone(): void
+    {
+        $eo = User::factory()->eo()->create([
+            'name' => 'Admin EO Dinamis',
+            'phone' => '081200001111',
+        ]);
+        $client = User::factory()->client()->create();
+
+        // EO memperbarui nomor WhatsApp melalui endpoint profil
+        $this->actingAs($eo, 'sanctum')
+            ->postJson('/api/profile', [
+                'name' => 'Admin EO Dinamis',
+                'phone' => '0857-1234-5678',
+            ])
+            ->assertOk();
+
+        // Klien memanggil /api/eo-contact dan langsung menerima nomor baru yang sudah dinormalisasi
+        $this->actingAs($client, 'sanctum')
+            ->getJson('/api/eo-contact')
+            ->assertOk()
+            ->assertJsonPath('phone', '6285712345678')
+            ->assertJsonPath('display_phone', '0857-1234-5678')
+            ->assertJsonPath('is_fallback', false);
+    }
+
+    /**
+     * Memastikan endpoint /api/eo-contact menolak akses tamu tanpa autentikasi.
+     */
+    public function test_eo_contact_requires_authentication(): void
+    {
+        $this->getJson('/api/eo-contact')->assertUnauthorized();
+    }
 }

@@ -294,4 +294,54 @@ test.describe.serial("Pengujian E2E Bagian Dian - Smart Calendar, Booking, Resch
         const afterCancelBooked = (await afterCancelRes.json()).booked_dates || [];
         expect(afterCancelBooked).not.toContain(rescheduledYmd);
     });
+
+    test("DN05. Nomor WhatsApp Admin EO di halaman Booking Klien mengikuti pembaruan profil EO secara dinamis", async ({ page, request }) => {
+        const eoHeaders = {
+            Authorization: `Bearer ${await apiToken(request, EO_EMAIL)}`,
+            Accept: "application/json",
+        };
+
+        // Simpan profil EO semula agar bisa dikembalikan setelah pengujian selesai
+        const profileBeforeRes = await request.get("/api/profile", { headers: eoHeaders });
+        expect(profileBeforeRes.ok()).toBeTruthy();
+        const profileBefore = (await profileBeforeRes.json()).data;
+        const originalName = profileBefore?.name || "Admin EO Evento";
+        const originalPhone = profileBefore?.phone || "";
+
+        const dynamicPhoneInput = `0819-${RUN_TAG.slice(0, 4)}-${RUN_TAG.slice(-4)}`;
+        const expectedNormalized = `62819${RUN_TAG.slice(0, 4)}${RUN_TAG.slice(-4)}`;
+
+        try {
+            // 1. EO memperbarui nomor telepon di profil melalui API /api/profile
+            const updateRes = await request.post("/api/profile", {
+                headers: eoHeaders,
+                data: {
+                    name: originalName,
+                    phone: dynamicPhoneInput,
+                },
+            });
+            expect(updateRes.ok()).toBeTruthy();
+
+            // 2. Klien login dan membuka halaman Pengajuan Acara (/client/booking)
+            await login(page, CLIENT_EMAIL);
+            await page.goto("/client/booking");
+
+            // 3. Verifikasi tombol WhatsApp Admin EO langsung mengarah ke nomor baru (ter-normalisasi 62...)
+            const waLink = page.getByRole("link", { name: /Hubungi Admin EO via WhatsApp/i });
+            await expect(waLink).toBeVisible();
+            await expect(waLink).toHaveAttribute(
+                "href",
+                new RegExp(`^https://wa\\.me/${expectedNormalized}\\?text=`)
+            );
+        } finally {
+            // Kembalikan nomor telepon EO ke nilai semula
+            await request.post("/api/profile", {
+                headers: eoHeaders,
+                data: {
+                    name: originalName,
+                    phone: originalPhone,
+                },
+            });
+        }
+    });
 });
