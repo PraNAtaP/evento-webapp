@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Mail\VendorPayoutMail;
 use App\Models\EventVendorAssignment;
 use App\Models\Payment;
+use App\Services\TransactionDocumentSnapshot;
 use Cloudinary\Uploader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -16,34 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
-    /**
-     * Profil resmi perusahaan EO untuk kop surat invoice & kuitansi.
-     *
-     * @return array<string, mixed>
-     */
-    private function getCompanyProfile(): array
-    {
-        return [
-            'name' => config('app.name', 'EVENTO') . ' Event Management',
-            'legal_name' => 'PT EVENTO KREASI NUSANTARA',
-            'address' => 'Gedung Graha Evento Lt. 5, Jl. Rasuna Said Kav. B-12, Jakarta Selatan 12920',
-            'phone' => '+62 21 5550 8899 / +62 812 8899 7700',
-            'email' => 'billing@evento.id',
-            'website' => 'https://evento.id',
-            'bank_accounts' => [
-                [
-                    'bank' => 'Bank Central Asia (BCA)',
-                    'account_number' => '883-091-2345',
-                    'account_holder' => 'PT EVENTO KREASI NUSANTARA',
-                ],
-                [
-                    'bank' => 'Bank Mandiri',
-                    'account_number' => '137-00-9876543-2',
-                    'account_holder' => 'PT EVENTO KREASI NUSANTARA',
-                ],
-            ],
-        ];
-    }
+    public function __construct(private TransactionDocumentSnapshot $documents) {}
 
     /**
      * Menampilkan data detail invoice / kuitansi resmi untuk klien atau EO.
@@ -54,7 +29,7 @@ class InvoiceController extends Controller
 
         // Autorisasi: Hanya klien pemilik dan EO yang dapat melihat invoice
         if (
-            !in_array($user->role, ['client', 'eo'], true) ||
+            ! in_array($user->role, ['client', 'eo'], true) ||
             ($user->role === 'client' && $payment->event->client_id !== $user->id)
         ) {
             return response()->json([
@@ -62,36 +37,16 @@ class InvoiceController extends Controller
             ], 403);
         }
 
-        $payment->load([
-            'event.client:id,name,email',
-            'event.vendorAssignments' => fn($q) => $q->where('eo_offer_status', '!=', 'rejected')->with('vendor:id,business_name,category'),
-            'verifiedBy:id,name',
-        ]);
-
+        $payment->loadMissing(['verifiedBy:id,name']);
         $event = $payment->event;
-        $vendorsSubtotal = (float) $event->vendorAssignments->sum('locked_price');
-        $eoFee = (float) ($event->eo_fee ?? 0);
-        $totalAgreed = (float) ($event->agreed_price ?? ($vendorsSubtotal + $eoFee));
-        $totalPaid = (float) $event->payments()->where('status', 'paid')->sum('nominal');
-        $remainingBalance = max(0.0, $totalAgreed - $totalPaid);
+        $document = ($payment->status === 'paid' ? $payment->receipt_snapshot : null)
+            ?? $payment->invoice_snapshot
+            ?? $this->documents->invoice($event);
 
-        $items = $event->vendorAssignments->map(fn($assignment) => [
-            'category' => ucfirst($assignment->vendor->category ?? 'Layanan'),
-            'vendor_name' => $assignment->vendor->business_name ?? 'Mitra Vendor',
-            'package_name' => $assignment->package_name ?? 'Paket Layanan',
-            'price' => (float) $assignment->locked_price,
-            'is_eo_fee' => false,
-        ])->values()->all();
-
-        if ($eoFee > 0) {
-            $items[] = [
-                'category' => 'Jasa Event Organizer',
-                'vendor_name' => config('app.name', 'EVENTO') . ' Event Management',
-                'package_name' => 'Biaya Jasa Pengelolaan & Koordinasi Acara (EO)',
-                'price' => $eoFee,
-                'is_eo_fee' => true,
-            ];
-        }
+        $totalPaid = $document['financial_summary']['total_paid']
+            ?? (float) $event->payments()->where('status', 'paid')->sum('nominal');
+        $remainingBalance = $document['financial_summary']['remaining_balance']
+            ?? max(0.0, $document['financial_summary']['total_contract'] - $totalPaid);
 
         $data = [
             'document_type' => $payment->status === 'paid' ? 'receipt' : 'invoice',
@@ -112,31 +67,17 @@ class InvoiceController extends Controller
                     'pending_verification' => 'MENUNGGU VERIFIKASI EO',
                     default => 'MENUNGGU PEMBAYARAN',
                 },
-                'verified_by' => $payment->verifiedBy?->name ?? 'Tim Keuangan EVENTO',
+                'verified_by' => $document['verified_by'] ?? $payment->verifiedBy?->name ?? 'Tim Keuangan EVENTO',
                 'verified_at' => $payment->verified_at?->toIso8601String(),
             ],
-            'event' => [
-                'id' => $event->id,
-                'name' => $event->event_name,
-                'category' => ucfirst($event->category),
-                'date' => $event->event_date,
-                'venue' => $event->venue ?? 'Ditentukan kemudian',
-                'guest_count' => $event->guest_count,
-                'eo_fee' => $eoFee,
-                'agreed_price' => $totalAgreed,
-            ],
-            'client' => [
-                'id' => $event->client?->id,
-                'name' => $event->manual_client_name ?: ($event->client?->name ?? 'Klien'),
-                'email' => $event->client?->email ?? '-',
-                'contact' => $event->manual_client_contact ?? '-',
-            ],
-            'company' => $this->getCompanyProfile(),
-            'items' => $items,
+            'event' => $document['event'],
+            'client' => $document['client'],
+            'company' => $document['company'],
+            'items' => $document['items'],
             'financial_summary' => [
-                'vendors_subtotal' => $vendorsSubtotal,
-                'eo_fee' => $eoFee,
-                'total_contract' => $totalAgreed,
+                'vendors_subtotal' => $document['financial_summary']['vendors_subtotal'],
+                'eo_fee' => $document['financial_summary']['eo_fee'],
+                'total_contract' => $document['financial_summary']['total_contract'],
                 'billed_amount' => (float) $payment->nominal,
                 'total_paid' => $totalPaid,
                 'remaining_balance' => $remainingBalance,
@@ -157,7 +98,7 @@ class InvoiceController extends Controller
 
         // Autorisasi: Hanya vendor pemilik atau EO yang dapat melihat
         if (
-            !in_array($user->role, ['vendor', 'eo'], true) ||
+            ! in_array($user->role, ['vendor', 'eo'], true) ||
             ($user->role === 'vendor' && $assignment->vendor->user_id !== $user->id)
         ) {
             return response()->json([
@@ -172,6 +113,7 @@ class InvoiceController extends Controller
         ]);
 
         $vendorHonor = $assignment->getVendorHonorAmount();
+        $document = $assignment->payout_snapshot ?? $this->documents->vendorPayout($assignment);
 
         $data = [
             'document_type' => $assignment->payout_status === 'paid' ? 'payout_voucher' : 'vendor_invoice',
@@ -195,24 +137,9 @@ class InvoiceController extends Controller
                 'payout_proof_url' => $assignment->payout_proof_url,
                 'payout_note' => $assignment->payout_note,
             ],
-            'event' => [
-                'id' => $assignment->event->id,
-                'name' => $assignment->event->event_name,
-                'category' => ucfirst($assignment->event->category),
-                'date' => $assignment->event->event_date,
-                'status' => $assignment->event->kanban_status,
-            ],
-            'vendor' => [
-                'id' => $assignment->vendor->id,
-                'business_name' => $assignment->vendor->business_name,
-                'category' => ucfirst($assignment->vendor->category),
-                'contact_number' => $assignment->vendor->contact_number,
-                'address' => $assignment->vendor->address,
-                'bank_name' => $assignment->vendor->bank_name ?? 'Belum Diatur',
-                'bank_account_number' => $assignment->vendor->bank_account_number ?? '-',
-                'bank_account_holder' => $assignment->vendor->bank_account_holder ?? $assignment->vendor->business_name,
-            ],
-            'company' => $this->getCompanyProfile(),
+            'event' => $document['event'],
+            'vendor' => $document['vendor'],
+            'company' => $document['company'],
         ];
 
         return response()->json([
@@ -225,17 +152,7 @@ class InvoiceController extends Controller
      */
     public function disburseVendorPayout(Request $request, EventVendorAssignment $assignment): JsonResponse
     {
-        if ($assignment->eo_offer_status !== 'accepted') {
-            throw ValidationException::withMessages([
-                'assignment' => ['Hanya pekerjaan yang telah diterima (accepted) oleh vendor yang dapat dicairkan honornya.'],
-            ]);
-        }
-
-        if (in_array($assignment->event->kanban_status, ['cancelled', 'rejected'], true)) {
-            throw ValidationException::withMessages([
-                'assignment' => ['Tidak dapat mencairkan honor untuk acara yang sudah dibatalkan atau ditolak.'],
-            ]);
-        }
+        $this->ensurePayoutCanBeRecorded($assignment);
 
         $validated = $request->validate([
             'nominal' => ['nullable', 'numeric', 'min:1'],
@@ -248,7 +165,7 @@ class InvoiceController extends Controller
             'proof.max' => 'Ukuran bukti transfer maksimal 3 MB.',
         ]);
 
-        $nominal = !empty($validated['nominal'])
+        $nominal = ! empty($validated['nominal'])
             ? (float) $validated['nominal']
             : $assignment->getVendorHonorAmount();
 
@@ -269,16 +186,24 @@ class InvoiceController extends Controller
             }
         }
 
-        $receiptNumber = sprintf('VCH/EVN/%s/%04d', now()->format('Ym'), $assignment->id);
+        $assignment = DB::transaction(function () use ($assignment, $nominal, $proofUrl, $validated): EventVendorAssignment {
+            $assignment = EventVendorAssignment::query()->lockForUpdate()->findOrFail($assignment->id);
+            $this->ensurePayoutCanBeRecorded($assignment);
 
-        $assignment->update([
-            'payout_status' => 'paid',
-            'payout_nominal' => $nominal,
-            'payout_at' => now(),
-            'payout_proof_url' => $proofUrl ?? $assignment->payout_proof_url,
-            'payout_receipt_number' => $receiptNumber,
-            'payout_note' => $validated['note'] ?? 'Transfer honorarium vendor via Rekening Resmi EO.',
-        ]);
+            $receiptNumber = sprintf('VCH/EVN/%s/%04d', now()->format('Ym'), $assignment->id);
+
+            $assignment->update([
+                'payout_status' => 'paid',
+                'payout_snapshot' => $this->documents->vendorPayout($assignment),
+                'payout_nominal' => $nominal,
+                'payout_at' => now(),
+                'payout_proof_url' => $proofUrl ?? $assignment->payout_proof_url,
+                'payout_receipt_number' => $receiptNumber,
+                'payout_note' => $validated['note'] ?? 'Transfer honorarium vendor via Rekening Resmi EO.',
+            ]);
+
+            return $assignment;
+        });
 
         $assignment->load(['vendor.user', 'event']);
         $vendorEmail = $assignment->vendor?->user?->email;
@@ -286,14 +211,35 @@ class InvoiceController extends Controller
             try {
                 Mail::to($vendorEmail)->send(new VendorPayoutMail($assignment, $assignment->vendor, $assignment->event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email VendorPayoutMail ke {$vendorEmail}: " . $e->getMessage());
+                Log::warning("Gagal mengirim email VendorPayoutMail ke {$vendorEmail}: ".$e->getMessage());
             }
         }
 
         return response()->json([
-            'message' => "Honorarium untuk {$assignment->vendor->business_name} sebesar Rp " . number_format($nominal, 0, ',', '.') . ' berhasil dicatat LUNAS.',
+            'message' => "Honorarium untuk {$assignment->vendor->business_name} sebesar Rp ".number_format($nominal, 0, ',', '.').' berhasil dicatat LUNAS.',
             'data' => $assignment->fresh(['vendor', 'event']),
         ]);
+    }
+
+    private function ensurePayoutCanBeRecorded(EventVendorAssignment $assignment): void
+    {
+        if ($assignment->payout_status === 'paid') {
+            throw ValidationException::withMessages([
+                'assignment' => ['Honorarium untuk pekerjaan ini sudah dicairkan.'],
+            ]);
+        }
+
+        if ($assignment->eo_offer_status !== 'accepted') {
+            throw ValidationException::withMessages([
+                'assignment' => ['Hanya pekerjaan yang telah diterima (accepted) oleh vendor yang dapat dicairkan honornya.'],
+            ]);
+        }
+
+        if (in_array($assignment->event->kanban_status, ['cancelled', 'rejected'], true)) {
+            throw ValidationException::withMessages([
+                'assignment' => ['Tidak dapat mencairkan honor untuk acara yang sudah dibatalkan atau ditolak.'],
+            ]);
+        }
     }
 
     /**
@@ -302,7 +248,7 @@ class InvoiceController extends Controller
     public function updateVendorBankAccount(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return response()->json(['message' => 'Profil vendor tidak ditemukan.'], 404);
         }
 

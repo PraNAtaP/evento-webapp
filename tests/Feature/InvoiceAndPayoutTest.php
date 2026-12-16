@@ -10,6 +10,7 @@ use App\Models\Vendor;
 use App\Models\VendorPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -146,6 +147,69 @@ class InvoiceAndPayoutTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('data.document_type', 'receipt')
             ->assertJsonPath('data.receipt_number', 'RCP/EVN/2026/11/0001');
+    }
+
+    public function test_invoice_and_receipt_keep_issued_details_when_profiles_change(): void
+    {
+        Mail::fake();
+
+        $originalClientName = $this->clientUser->name;
+        $originalVerifierName = $this->eoUser->name;
+        $this->event->update(['kanban_status' => 'client_review', 'eo_fee' => 1000000]);
+        $this->dpPayment->update(['status' => 'unpaid']);
+
+        $this->actingAs($this->clientUser, 'sanctum')
+            ->postJson("/api/client/events/{$this->event->id}/approve-quotation", ['terms_accepted' => true])
+            ->assertOk();
+
+        $this->clientUser->update(['name' => 'Nama Klien Baru']);
+        $this->vendor->update(['business_name' => 'Nama Vendor Baru']);
+
+        $this->getJson("/api/payments/{$this->dpPayment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.client.name', $originalClientName)
+            ->assertJsonPath('data.items.0.vendor_name', 'Foto Kreatif Jaya')
+            ->assertJsonPath('data.financial_summary.total_contract', 4000000);
+
+        $this->dpPayment->update(['status' => 'pending_verification']);
+        $this->actingAs($this->eoUser, 'sanctum')
+            ->patchJson("/api/payments/{$this->dpPayment->id}/verify", ['action' => 'approve'])
+            ->assertOk()
+            ->assertJsonMissingPath('payment.receipt_snapshot');
+
+        $dpNominal = (float) $this->dpPayment->refresh()->nominal;
+        $this->eoUser->update(['name' => 'Nama EO Baru']);
+        $this->event->payments()->where('payment_type', 'pelunasan')->update(['status' => 'paid']);
+
+        $this->actingAs($this->clientUser, 'sanctum')
+            ->getJson("/api/payments/{$this->dpPayment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.document_type', 'receipt')
+            ->assertJsonPath('data.client.name', $originalClientName)
+            ->assertJsonPath('data.payment.verified_by', $originalVerifierName)
+            ->assertJsonPath('data.financial_summary.total_paid', (int) $dpNominal);
+    }
+
+    public function test_payout_voucher_keeps_original_bank_account_and_cannot_be_overwritten(): void
+    {
+        Mail::fake();
+
+        $this->actingAs($this->eoUser, 'sanctum')
+            ->postJson("/api/admin/vendor-assignments/{$this->assignment->id}/payout", ['nominal' => 3000000])
+            ->assertOk()
+            ->assertJsonMissingPath('data.payout_snapshot');
+
+        $this->vendor->update(['bank_account_number' => '9999999999']);
+
+        $this->postJson("/api/admin/vendor-assignments/{$this->assignment->id}/payout", ['nominal' => 4000000])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('assignment');
+
+        $this->actingAs($this->vendorUser, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$this->assignment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.vendor.bank_account_number', '1234567890')
+            ->assertJsonPath('data.assignment.payout_nominal', 3000000);
     }
 
     /**

@@ -8,12 +8,15 @@ use App\Http\Requests\VerifyPaymentRequest;
 use App\Mail\PaymentVerifiedMail;
 use App\Models\Payment;
 use App\Services\AdminNotificationService;
+use App\Services\TransactionDocumentSnapshot;
 use Cloudinary\Uploader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
@@ -116,7 +119,8 @@ class PaymentController extends Controller
 
     public function verify(
         VerifyPaymentRequest $request,
-        Payment $payment
+        Payment $payment,
+        TransactionDocumentSnapshot $documents,
     ): JsonResponse {
         if (in_array($payment->event->kanban_status, ['cancelled', 'rejected'], true)) {
             return response()->json([
@@ -146,21 +150,35 @@ class PaymentController extends Controller
         $user = $request->user();
 
         if ($request->action === 'approve') {
-            $receiptNumber = sprintf('RCP/EVN/%s/%04d-%s', now()->format('Ym'), $payment->id, strtoupper($payment->payment_type));
-            $payment->update([
-                'status' => 'paid',
-                'receipt_number' => $receiptNumber,
-                'verified_by' => $user->id,
-                'verified_at' => now(),
-                'rejection_note' => null,
-            ]);
+            $payment = DB::transaction(function () use ($payment, $user, $documents): Payment {
+                $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
 
-            // Jika pembayaran DP diverifikasi dan acara sedang awaiting_dp, otomatis transisi ke on_progress
-            if ($payment->payment_type === 'dp' && $payment->event->kanban_status === 'awaiting_dp') {
-                $payment->event->update([
-                    'kanban_status' => 'on_progress',
+                if ($payment->status !== 'pending_verification') {
+                    throw ValidationException::withMessages([
+                        'payment' => ['Pembayaran ini belum dalam status menunggu verifikasi.'],
+                    ]);
+                }
+
+                $receiptNumber = sprintf('RCP/EVN/%s/%04d-%s', now()->format('Ym'), $payment->id, strtoupper($payment->payment_type));
+                $payment->update([
+                    'status' => 'paid',
+                    'receipt_number' => $receiptNumber,
+                    'verified_by' => $user->id,
+                    'verified_at' => now(),
+                    'rejection_note' => null,
                 ]);
-            }
+
+                // Jika pembayaran DP diverifikasi dan acara sedang awaiting_dp, otomatis transisi ke on_progress
+                if ($payment->payment_type === 'dp' && $payment->event->kanban_status === 'awaiting_dp') {
+                    $payment->event->update([
+                        'kanban_status' => 'on_progress',
+                    ]);
+                }
+
+                $payment->update(['receipt_snapshot' => $documents->receipt($payment, $user->name)]);
+
+                return $payment;
+            });
 
             // Kirim email kwitansi pelunasan / DP ke klien
             $payment->load(['event.client']);
