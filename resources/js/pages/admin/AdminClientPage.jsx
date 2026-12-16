@@ -138,14 +138,17 @@ export default function AdminClientPage() {
         mutationFn: async (id) => {
             return api.delete(`/admin/clients/${id}`);
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({
-                queryKey: ["client-accounts"],
-            });
-
-            queryClient.invalidateQueries({
-                queryKey: ["deleted-client-accounts"],
-            });
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.refetchQueries({
+                    queryKey: ["client-accounts"],
+                    type: "all",
+                }),
+                queryClient.refetchQueries({
+                    queryKey: ["deleted-client-accounts"],
+                    type: "all",
+                }),
+            ]);
 
             setDeletingClient(null);
             setSelectedClient(null);
@@ -813,7 +816,7 @@ export default function AdminClientPage() {
                                 viewBox="0 0 24 24"
                             >
                                 <path
-                                    d="M12 8v4m0 4h.01M5.5 19h13a1.5 1.5 0 0 0 1.3-2.25l-6.5-11.5a1.5 1.5 0 0 0-2.6 0l-6.5 11.5A1.5 1.5 0 0 0 5.5 19Z"
+                                    d="M12 8v4m0 4h.01M5.5 19h13a1.5 1.5 0 0 0 1.3-2.25l-6.5-11.5a1.5 1.5 0 0 0-2.6 0l-6.5 11.5a1.5 1.5 0 0 0 1.3 2.25Z"
                                     strokeWidth="1.8"
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
