@@ -51,6 +51,7 @@ class InvoiceAndPayoutTest extends TestCase
         $this->vendorUser = User::factory()->vendor()->create();
         $this->vendor = Vendor::factory()->for($this->vendorUser)->create([
             'business_name' => 'Foto Kreatif Jaya',
+            'category' => 'Photography',
             'bank_name' => 'BCA',
             'bank_account_number' => '1234567890',
             'bank_account_holder' => 'CV Foto Kreatif Jaya',
@@ -99,12 +100,15 @@ class InvoiceAndPayoutTest extends TestCase
      */
     public function test_client_can_view_own_invoice(): void
     {
+        $this->event->update(['kanban_status' => 'awaiting_dp']);
+
         $response = $this->actingAs($this->clientUser, 'sanctum')
             ->getJson("/api/payments/{$this->dpPayment->id}/invoice");
 
         $response->assertOk()
             ->assertJsonPath('data.document_type', 'invoice')
             ->assertJsonPath('data.payment.id', $this->dpPayment->id)
+            ->assertJsonPath('data.items.0.vendor_name', 'Mitra Photography EO')
             ->assertJsonStructure([
                 'data' => [
                     'document_type',
@@ -168,11 +172,17 @@ class InvoiceAndPayoutTest extends TestCase
         $this->getJson("/api/payments/{$this->dpPayment->id}/invoice")
             ->assertOk()
             ->assertJsonPath('data.client.name', $originalClientName)
-            ->assertJsonPath('data.items.0.vendor_name', 'Foto Kreatif Jaya')
+            ->assertJsonPath('data.items.0.vendor_name', 'Mitra Photography EO')
+            ->assertJsonPath('data.items.1.vendor_name', config('app.name', 'EVENTO').' Event Management')
             ->assertJsonPath('data.financial_summary.total_contract', 4000000);
 
-        $this->dpPayment->update(['status' => 'pending_verification']);
         $this->actingAs($this->eoUser, 'sanctum')
+            ->getJson("/api/payments/{$this->dpPayment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.vendor_name', 'Foto Kreatif Jaya');
+
+        $this->dpPayment->update(['status' => 'pending_verification']);
+        $this
             ->patchJson("/api/payments/{$this->dpPayment->id}/verify", ['action' => 'approve'])
             ->assertOk()
             ->assertJsonMissingPath('payment.receipt_snapshot');
@@ -186,6 +196,7 @@ class InvoiceAndPayoutTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.document_type', 'receipt')
             ->assertJsonPath('data.client.name', $originalClientName)
+            ->assertJsonPath('data.items.0.vendor_name', 'Foto Kreatif Jaya')
             ->assertJsonPath('data.payment.verified_by', $originalVerifierName)
             ->assertJsonPath('data.financial_summary.total_paid', (int) $dpNominal);
     }

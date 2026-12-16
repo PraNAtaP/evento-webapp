@@ -43,6 +43,15 @@ class InvoiceController extends Controller
             ?? $payment->invoice_snapshot
             ?? $this->documents->invoice($event);
 
+        $items = $document['items'];
+        if ($user->role === 'client' && ! $event->canRevealVendorIdentity()) {
+            foreach ($items as $index => $item) {
+                if (! $item['is_eo_fee']) {
+                    $items[$index]['vendor_name'] = "Mitra {$item['category']} EO";
+                }
+            }
+        }
+
         $totalPaid = $document['financial_summary']['total_paid']
             ?? (float) $event->payments()->where('status', 'paid')->sum('nominal');
         $remainingBalance = $document['financial_summary']['remaining_balance']
@@ -73,7 +82,7 @@ class InvoiceController extends Controller
             'event' => $document['event'],
             'client' => $document['client'],
             'company' => $document['company'],
-            'items' => $document['items'],
+            'items' => $items,
             'financial_summary' => [
                 'vendors_subtotal' => $document['financial_summary']['vendors_subtotal'],
                 'eo_fee' => $document['financial_summary']['eo_fee'],
