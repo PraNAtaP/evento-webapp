@@ -159,12 +159,6 @@ export default function App() {
                                 }
                             />
 
-                            {/* Rute langsung untuk kemudahan pratinjau kanban */}
-                            <Route
-                                path="/kanban"
-                                element={<KanbanPage />}
-                            />
-
                             {/* Rute Vendor */}
                             <Route
                                 path="/vendor/dashboard"
