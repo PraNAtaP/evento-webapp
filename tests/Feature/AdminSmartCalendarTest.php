@@ -266,4 +266,68 @@ class AdminSmartCalendarTest extends TestCase
             ->assertJsonPath('data.kanban_status', 'cancelled')
             ->assertJsonPath('data.cancellation_reason', 'Klien membatalkan jadwal rapat secara mendadak.');
     }
+
+    public function test_eo_manual_booking_rejects_non_client_or_soft_deleted_client_id_and_zero_budget(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $vendor = User::factory()->vendor()->create();
+        $deletedClient = User::factory()->client()->create();
+        $deletedClient->forceFill(['deleted_at' => now()])->save();
+
+        // Menolak client_id milik vendor
+        $this->actingAs($eo, 'sanctum')
+            ->postJson('/api/admin/smart-calendar/bookings', [
+                'client_id' => $vendor->id,
+                'event_name' => 'Booking ID Vendor',
+                'category' => 'seminar',
+                'guest_count' => 80,
+                'budget' => 25000000,
+                'has_own_venue' => false,
+                'event_date' => $this->futureDate(26),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['client_id']);
+
+        // Menolak client_id milik akun EO
+        $this->actingAs($eo, 'sanctum')
+            ->postJson('/api/admin/smart-calendar/bookings', [
+                'client_id' => $eo->id,
+                'event_name' => 'Booking ID EO',
+                'category' => 'seminar',
+                'guest_count' => 80,
+                'budget' => 25000000,
+                'has_own_venue' => false,
+                'event_date' => $this->futureDate(27),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['client_id']);
+
+        // Menolak client_id milik klien yang sudah di-soft-delete
+        $this->actingAs($eo, 'sanctum')
+            ->postJson('/api/admin/smart-calendar/bookings', [
+                'client_id' => $deletedClient->id,
+                'event_name' => 'Booking Klien Terhapus',
+                'category' => 'seminar',
+                'guest_count' => 80,
+                'budget' => 25000000,
+                'has_own_venue' => false,
+                'event_date' => $this->futureDate(28),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['client_id']);
+
+        // Menolak anggaran Rp 0
+        $this->actingAs($eo, 'sanctum')
+            ->postJson('/api/admin/smart-calendar/bookings', [
+                'manual_client_name' => 'Klien Budget Nol',
+                'event_name' => 'Acara Budget Nol',
+                'category' => 'seminar',
+                'guest_count' => 50,
+                'budget' => 0,
+                'has_own_venue' => false,
+                'event_date' => $this->futureDate(29),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['budget']);
+    }
 }

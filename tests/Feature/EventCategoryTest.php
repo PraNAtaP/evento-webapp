@@ -6,12 +6,38 @@ use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\User;
 use Carbon\Carbon;
+use Database\Seeders\EventCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class EventCategoryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_seeded_catalog_exposes_five_categories_and_keeps_archived_history(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $archived = EventCategory::factory()->create([
+            'slug' => 'concert',
+            'is_active' => true,
+        ]);
+        $archived->forceFill(['is_archived' => true])->save();
+        $event = Event::factory()->create(['category' => $archived->slug]);
+
+        $this->seed(EventCategorySeeder::class);
+        $this->seed(EventCategorySeeder::class);
+
+        $expected = ['birthday', 'expo', 'seminar', 'wedding', 'workshop'];
+        foreach (['/api/admin/event-categories', '/api/event-categories'] as $url) {
+            $rows = $this->actingAs($eo, 'sanctum')->getJson($url)->assertOk()->json('data');
+            $slugs = array_column($rows, 'slug');
+            sort($slugs);
+            $this->assertSame($expected, $slugs);
+        }
+
+        $this->assertSame($archived->slug, $event->refresh()->category);
+        $this->assertTrue($archived->refresh()->is_archived);
+    }
 
     /**
      * Pengguna tanpa autentikasi tidak dapat mengakses endpoint kategori admin.
@@ -336,6 +362,8 @@ class EventCategoryTest extends TestCase
                 'guest_count' => 500,
                 'budget' => 100000000,
                 'has_own_venue' => false,
+                'preferred_province' => 'DKI Jakarta',
+                'preferred_city' => 'Kota Jakarta Selatan',
                 'event_date' => $validDate,
             ]);
 
@@ -376,5 +404,39 @@ class EventCategoryTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['category'])
             ->assertJsonPath('errors.category.0', 'Kategori acara yang dipilih sedang tidak aktif.');
+    }
+
+    /**
+     * Mengubah nama kategori yang mengganti slug harus menyinkronkan events.category
+     * dan tetap menjaga proteksi hapus kategori yang sudah dipakai.
+     */
+    public function test_updating_category_name_syncs_slug_to_existing_events_and_keeps_delete_protection(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $category = EventCategory::factory()->create([
+            'name' => 'Gala Dinner',
+            'slug' => 'gala-dinner',
+            'min_booking_days' => 20,
+        ]);
+
+        $event = Event::factory()->create([
+            'category' => 'gala-dinner',
+        ]);
+
+        $this->actingAs($eo, 'sanctum')
+            ->putJson("/api/admin/event-categories/{$category->id}", [
+                'name' => 'Gala Dinner Eksklusif',
+                'min_booking_days' => 25,
+                'is_active' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('category.slug', 'gala-dinner-eksklusif');
+
+        $this->assertSame('gala-dinner-eksklusif', $event->fresh()->category);
+
+        // Kategori tetap tidak boleh dihapus karena masih digunakan oleh acara tersimpan
+        $this->actingAs($eo, 'sanctum')
+            ->deleteJson("/api/admin/event-categories/{$category->id}")
+            ->assertUnprocessable();
     }
 }

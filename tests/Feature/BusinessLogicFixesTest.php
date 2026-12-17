@@ -55,6 +55,8 @@ class BusinessLogicFixesTest extends TestCase
             'guest_count' => 150,
             'budget' => 50000000,
             'has_own_venue' => false,
+            'preferred_province' => 'DKI Jakarta',
+            'preferred_city' => 'Kota Jakarta Selatan',
             'location' => 'Gedung Serbaguna',
         ];
 
@@ -299,6 +301,8 @@ class BusinessLogicFixesTest extends TestCase
             'guest_count' => 150,
             'budget' => 50000000,
             'has_own_venue' => false,
+            'preferred_province' => 'DKI Jakarta',
+            'preferred_city' => 'Kota Jakarta Selatan',
             'location' => 'Gedung Serbaguna',
         ];
 

@@ -43,6 +43,7 @@ class EventCategory extends Model
         return [
             'min_booking_days' => 'integer',
             'is_active' => 'boolean',
+            'is_archived' => 'boolean',
         ];
     }
 
@@ -66,6 +67,6 @@ class EventCategory extends Model
      */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('is_active', true);
+        return $query->where('is_active', true)->where('is_archived', false);
     }
 }

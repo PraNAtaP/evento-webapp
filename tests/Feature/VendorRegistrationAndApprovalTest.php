@@ -278,7 +278,7 @@ class VendorRegistrationAndApprovalTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_vendor_can_verify_email_via_signed_url_and_redirects_to_vendor_dashboard(): void
+    public function test_vendor_can_verify_email_via_signed_url_and_redirects_to_login(): void
     {
         $vendorUser = User::factory()->vendor()->unverified()->create([
             'email' => 'vendor.verify@evento.test',
@@ -295,10 +295,8 @@ class VendorRegistrationAndApprovalTest extends TestCase
 
         $response = $this->get($verificationUrl);
 
-        $response->assertRedirect();
-        $this->assertStringContainsString('/vendor/dashboard', (string) $response->headers->get('Location'));
-        $this->assertStringContainsString('verified=1', (string) $response->headers->get('Location'));
-        $this->assertStringContainsString('token=', (string) $response->headers->get('Location'));
+        $response->assertRedirect('/login?verified=1');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
 
         $this->assertTrue($vendorUser->fresh()->hasVerifiedEmail());
     }

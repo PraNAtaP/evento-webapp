@@ -8,6 +8,7 @@ use App\Http\Resources\EventInspectorResource;
 use App\Mail\CancellationApprovedMail;
 use App\Mail\EventRescheduledMail;
 use App\Models\Event;
+use App\Services\EventScheduleLockService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class EventInspectorController extends Controller
     {
         $event->load([
             'client:id,name',
-            'vendorAssignments' => fn($query) => $query->orderBy('id'),
+            'vendorAssignments' => fn ($query) => $query->orderBy('id'),
             'vendorAssignments.vendor:id,business_name,category',
         ]);
 
@@ -42,23 +43,32 @@ class EventInspectorController extends Controller
     public function reschedule(RescheduleEventRequest $request, Event $event): JsonResponse
     {
         $validated = $request->validated();
-        [$event, $previousSchedule, $newSchedule] = DB::transaction(function () use ($event, $validated): array {
-            $event = Event::query()->lockForUpdate()->findOrFail($event->id);
-            if (! in_array($event->kanban_status, RescheduleEventRequest::ALLOWED_STATUSES, true)) {
-                throw ValidationException::withMessages([
-                    'event_date' => ['Reschedule hanya diperbolehkan untuk acara dengan status Request hingga Menunggu DP.'],
-                ]);
-            }
+        $isMultiDay = (bool) ($validated['is_multi_day'] ?? false);
+        $newEndDate = $isMultiDay ? $validated['end_date'] : null;
 
-            $previousSchedule = $this->formatSchedule($event);
-            $event->is_multi_day = (bool) ($validated['is_multi_day'] ?? false);
-            $event->event_date = $validated['event_date'];
-            $event->end_date = $event->is_multi_day ? $validated['end_date'] : null;
-            $event->updated_at = Carbon::now();
-            $event->save();
+        [$event, $previousSchedule, $newSchedule] = app(EventScheduleLockService::class)->runWithScheduleLock(
+            startDate: $validated['event_date'],
+            endDate: $newEndDate,
+            conflictMessage: 'Tanggal tujuan bentrok dengan acara lain yang sudah terjadwal.',
+            ignoreEventId: $event->id,
+            callback: function () use ($event, $validated, $isMultiDay, $newEndDate): array {
+                $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+                if (! in_array($event->kanban_status, RescheduleEventRequest::ALLOWED_STATUSES, true)) {
+                    throw ValidationException::withMessages([
+                        'event_date' => ['Reschedule hanya diperbolehkan untuk acara dengan status Request hingga Menunggu DP.'],
+                    ]);
+                }
 
-            return [$event, $previousSchedule, $this->formatSchedule($event)];
-        });
+                $previousSchedule = $this->formatSchedule($event);
+                $event->is_multi_day = $isMultiDay;
+                $event->event_date = $validated['event_date'];
+                $event->end_date = $newEndDate;
+                $event->updated_at = Carbon::now();
+                $event->save();
+
+                return [$event, $previousSchedule, $this->formatSchedule($event)];
+            },
+        );
 
         $event->load([
             'client:id,name,email',
@@ -138,7 +148,7 @@ class EventInspectorController extends Controller
         $updatedEvent = DB::transaction(function () use ($event, $validated): Event {
             $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
 
-            if (!$lockedEvent->canManageVendors()) {
+            if (! $lockedEvent->canManageVendors()) {
                 throw ValidationException::withMessages([
                     'event' => ['Biaya jasa EO hanya dapat diubah saat acara berada di tahap Penyusunan Penawaran.'],
                 ]);
@@ -150,7 +160,7 @@ class EventInspectorController extends Controller
 
             return $lockedEvent->fresh([
                 'client:id,name',
-                'vendorAssignments' => fn($query) => $query->orderBy('id'),
+                'vendorAssignments' => fn ($query) => $query->orderBy('id'),
                 'vendorAssignments.vendor:id,business_name,category',
             ]);
         });
@@ -180,28 +190,48 @@ class EventInspectorController extends Controller
 
         $reason = $validated['reason'] ?? $validated['cancellation_reason'];
 
-        if ($event->kanban_status === 'cancelled') {
-            return response()->json([
-                'message' => 'Acara sudah dibatalkan sebelumnya.',
-            ], 422);
-        }
+        $event = DB::transaction(function () use ($event, $reason): Event {
+            $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
 
-        DB::transaction(function () use ($event, $reason) {
-            $event->update([
+            if ($lockedEvent->kanban_status === 'cancelled') {
+                throw ValidationException::withMessages([
+                    'event' => ['Acara sudah dibatalkan sebelumnya.'],
+                ]);
+            }
+
+            if (in_array($lockedEvent->kanban_status, ['done', 'rejected'], true)) {
+                throw ValidationException::withMessages([
+                    'event' => ['Acara yang sudah selesai atau ditolak tidak dapat dibatalkan.'],
+                ]);
+            }
+
+            $now = Carbon::now();
+            $updateData = [
                 'kanban_status' => 'cancelled',
                 'cancellation_reason' => $reason,
-                'cancelled_at' => Carbon::now(),
-            ]);
+                'cancelled_at' => $now,
+            ];
+
+            // Sinkronkan pengajuan pembatalan klien bila sedang pending agar tidak tertinggal di antrean
+            if ($lockedEvent->cancellation_request_status === 'pending') {
+                $updateData['cancellation_request_status'] = 'approved';
+                $updateData['cancellation_review_note'] = $reason;
+                $updateData['cancellation_reviewed_at'] = $now;
+            }
+
+            $lockedEvent->update($updateData);
 
             // Bebaskan seluruh jadwal vendor terkait
-            $event->vendorAssignments()->update([
+            $lockedEvent->vendorAssignments()->update([
                 'eo_offer_status' => 'cancelled',
             ]);
+
+            return $lockedEvent;
         });
 
         $event->load([
             'client:id,name,email',
-            'vendorAssignments' => fn($query) => $query->orderBy('id'),
+            'vendorAssignments' => fn ($query) => $query->orderBy('id'),
             'vendorAssignments.package:id,vendor_id,package_name,price',
             'vendorAssignments.vendor:id,business_name,category',
             'payments',

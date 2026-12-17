@@ -189,7 +189,7 @@ class VendorPackageManagementTest extends TestCase
         $this->assertDatabaseMissing('vendor_packages', ['id' => $package->id]);
     }
 
-    public function test_vendor_cannot_create_or_update_package_with_zero_price(): void
+    public function test_vendor_can_create_and_update_package_with_zero_price(): void
     {
         $vendorUser = User::factory()->vendor()->create();
         $vendor = Vendor::factory()->create(['user_id' => $vendorUser->id]);
@@ -198,17 +198,43 @@ class VendorPackageManagementTest extends TestCase
         $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/vendor/packages', [
                 'package_name' => 'Paket Gratis',
-                'description' => 'Tidak valid.',
+                'description' => 'Paket uji dengan harga nol.',
                 'price' => 0,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.price', 0);
+
+        $this->putJson("/api/vendor/packages/{$package->id}", [
+            'package_name' => 'Paket Diubah Jadi Nol',
+            'description' => 'Paket uji dengan harga nol.',
+            'price' => 0,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.price', 0);
+
+        $this->assertDatabaseHas('vendor_packages', ['id' => $package->id, 'price' => 0]);
+    }
+
+    public function test_vendor_cannot_create_or_update_package_with_negative_price(): void
+    {
+        $vendorUser = User::factory()->vendor()->create();
+        $vendor = Vendor::factory()->create(['user_id' => $vendorUser->id]);
+        $package = VendorPackage::factory()->create(['vendor_id' => $vendor->id, 'price' => 5000000]);
+
+        $this->actingAs($vendorUser, 'sanctum')
+            ->postJson('/api/vendor/packages', [
+                'package_name' => 'Paket Harga Negatif',
+                'description' => 'Tidak valid.',
+                'price' => -1,
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['price']);
 
         $this->actingAs($vendorUser, 'sanctum')
             ->putJson("/api/vendor/packages/{$package->id}", [
-                'package_name' => 'Paket Diubah Jadi Nol',
+                'package_name' => 'Paket Diubah Jadi Negatif',
                 'description' => 'Tidak valid.',
-                'price' => 0,
+                'price' => -1,
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['price']);

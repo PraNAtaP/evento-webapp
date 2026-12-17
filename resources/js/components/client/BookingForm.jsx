@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import api from "../../api/axios";
-import { checkRangeOverlap, formatDateToDMY, formatDateToYMD } from "./BookingCalendar";
+import { checkRangeOverlap, formatDateToDMY, formatDateToYMD, parseYmdLocal } from "./BookingCalendar";
 import LocationPicker from "../location/LocationPicker";
 import WeatherIcon from "./WeatherIcon";
 import { formatCurrencyInput, parseCurrencyInput } from "../../utils/formatters";
@@ -284,10 +284,10 @@ export default function BookingForm({
             errors.category = ["Kategori acara wajib dipilih."];
         }
         if (!guestCount || parseInt(guestCount, 10) < 1) {
-            errors.guest_count = ["Estimasi jumlah tamu wajib diisi (minimal 1)."];
+            errors.guest_count = ["Estimasi jumlah tamu wajib diisi (minimal 1 orang)."];
         }
-        if (!budget || parseFloat(budget) < 0) {
-            errors.budget = ["Anggaran acara wajib diisi."];
+        if (!budget || parseFloat(budget) <= 0) {
+            errors.budget = ["Anggaran acara wajib diisi dan harus lebih dari Rp 0."];
         }
         if (hasOwnVenue && !venue.trim()) {
             errors.venue = ["Nama gedung atau alamat lokasi acara wajib diisi jika sudah memiliki lokasi sendiri."];
@@ -318,18 +318,36 @@ export default function BookingForm({
         }
 
         if (isMultiDay) {
-            if (!effectiveEndDateStr) {
+            const parsedStart = parseYmdLocal(formattedStartDate);
+            const parsedEnd = parseYmdLocal(effectiveEndDateStr);
+            if (!effectiveEndDateStr || !parsedEnd) {
                 errors.end_date = ["Tanggal selesai acara wajib ditentukan untuk acara multi-hari."];
-            } else if (new Date(effectiveEndDateStr) < new Date(formattedStartDate)) {
+            } else if (parsedStart && parsedEnd < parsedStart) {
                 errors.end_date = ["Tanggal selesai acara tidak boleh lebih awal dari tanggal mulai."];
-            } else if (checkRangeOverlap(startDate, new Date(effectiveEndDateStr), bookedDates)) {
+            } else if (checkRangeOverlap(startDate, parsedEnd, bookedDates)) {
                 errors.end_date = ["Rentang tanggal yang dipilih melewati tanggal yang sudah terisi."];
             }
         }
 
         if (Object.keys(errors).length > 0) {
             setFieldErrors(errors);
-            setErrorMessage("Silakan periksa kembali data formulir yang belum sesuai.");
+            setErrorMessage("Silakan lengkapi atau perbaiki kolom yang disorot merah.");
+            const fieldToId = {
+                category: "category",
+                event_name: "eventName",
+                end_date: "endDateInput",
+                guest_count: "guestCount",
+                budget: "budget",
+                venue: "venue",
+                preferred_province: "preferredProvince",
+                preferred_city: "preferredCity",
+            };
+            const firstKey = Object.keys(errors).find((k) => fieldToId[k]);
+            if (firstKey) {
+                const targetEl = document.getElementById(fieldToId[firstKey]);
+                targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+                targetEl?.focus();
+            }
             return;
         }
 
@@ -451,7 +469,7 @@ export default function BookingForm({
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 {/* 1. Dropdown Kategori Acara */}
                 <div>
                     <label
@@ -506,8 +524,8 @@ export default function BookingForm({
                         placeholder="Contoh: Pernikahan Budi & Siti / Seminar Teknologi AI"
                         maxLength={150}
                         disabled={isSubmitting}
-                        className={`w-full px-3.5 py-2.5 bg-white border ${
-                            fieldErrors.event_name ? "border-rose-400 ring-1 ring-rose-200" : "border-slate-300"
+                        className={`w-full px-3.5 py-2.5 border ${
+                            fieldErrors.event_name ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20" : "bg-white border-slate-300"
                         } rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all`}
                     />
                     {fieldErrors.event_name && (
@@ -650,8 +668,8 @@ export default function BookingForm({
                             onChange={(e) => setGuestCount(e.target.value)}
                             placeholder="Contoh: 250"
                             disabled={isSubmitting}
-                            className={`w-full px-3.5 py-2.5 bg-white border ${
-                                fieldErrors.guest_count ? "border-rose-400 ring-1 ring-rose-200" : "border-slate-300"
+                            className={`w-full px-3.5 py-2.5 border ${
+                                fieldErrors.guest_count ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20" : "bg-white border-slate-300"
                             } rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all`}
                         />
                         {fieldErrors.guest_count && (
@@ -680,8 +698,8 @@ export default function BookingForm({
                                 onChange={(e) => setBudget(parseCurrencyInput(e.target.value))}
                                 placeholder="Contoh: 50.000.000"
                                 disabled={isSubmitting}
-                                className={`w-full pl-10 pr-3.5 py-2.5 bg-white border ${
-                                    fieldErrors.budget ? "border-rose-400 ring-1 ring-rose-200" : "border-slate-300"
+                                className={`w-full pl-10 pr-3.5 py-2.5 border ${
+                                    fieldErrors.budget ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20" : "bg-white border-slate-300"
                                 } rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all`}
                             />
                         </div>

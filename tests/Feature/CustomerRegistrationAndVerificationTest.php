@@ -164,10 +164,8 @@ class CustomerRegistrationAndVerificationTest extends TestCase
 
         $response = $this->get($verificationUrl);
 
-        $response->assertRedirect();
-        $this->assertStringContainsString('/client/dashboard', (string) $response->headers->get('Location'));
-        $this->assertStringContainsString('verified=1', (string) $response->headers->get('Location'));
-        $this->assertStringContainsString('token=', (string) $response->headers->get('Location'));
+        $response->assertRedirect('/login?verified=1');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
 
         $this->assertNotNull($user->fresh()->email_verified_at);
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
@@ -256,30 +254,38 @@ class CustomerRegistrationAndVerificationTest extends TestCase
 
         $response = $this->get($verificationUrl);
 
-        $response->assertRedirect();
-        $this->assertStringContainsString('/client/dashboard', (string) $response->headers->get('Location'));
-        $this->assertStringContainsString('verified=already', (string) $response->headers->get('Location'));
-        $this->assertStringContainsString('token=', (string) $response->headers->get('Location'));
+        $response->assertRedirect('/login?verified=already');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
-    public function test_can_check_verification_status_via_api(): void
+    public function test_verification_status_reports_only_the_signed_in_account(): void
     {
-        $unverified = User::factory()->unverified()->create([
-            'email' => 'status.check@evento.test',
-        ]);
+        $user = User::factory()->unverified()->create();
 
-        $response = $this->getJson('/api/email/verification-status?email=status.check@evento.test');
-        $response->assertOk()
+        $this->getJson('/api/email/verification-status')->assertUnauthorized();
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/email/verification-status')
+            ->assertOk()
             ->assertJsonPath('verified', false)
-            ->assertJsonPath('email', 'status.check@evento.test');
+            ->assertJsonPath('email', $user->email)
+            ->assertJsonMissingPath('token');
 
-        $unverified->markEmailAsVerified();
+        $user->markEmailAsVerified();
 
-        $response2 = $this->getJson('/api/email/verification-status?email=status.check@evento.test');
-        $response2->assertOk()
+        $this->getJson('/api/email/verification-status')
+            ->assertOk()
             ->assertJsonPath('verified', true)
-            ->assertJsonPath('email', 'status.check@evento.test');
-        $this->assertNotNull($response2->json('token'));
+            ->assertJsonMissingPath('token');
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_deactivated_account_cannot_use_protected_api(): void
+    {
+        $user = User::factory()->client()->create();
+        $user->forceFill(['deleted_at' => now()])->save();
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/user')->assertUnauthorized();
     }
 
     public function test_unverified_customer_can_request_resend_verification_email(): void

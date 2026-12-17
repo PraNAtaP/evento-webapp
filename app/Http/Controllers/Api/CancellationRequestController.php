@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Services\AdminNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
@@ -166,6 +167,7 @@ class CancellationRequestController extends Controller
     {
         $events = Event::with(['client:id,name,email'])
             ->where('cancellation_request_status', 'pending')
+            ->whereNotIn('kanban_status', ['cancelled', 'rejected', 'done'])
             ->orderByDesc('cancellation_requested_at')
             ->get()
             ->map(function (Event $event) {
@@ -182,31 +184,37 @@ class CancellationRequestController extends Controller
      */
     public function approve(Request $request, Event $event): JsonResponse
     {
-        if ($event->cancellation_request_status !== 'pending') {
-            throw ValidationException::withMessages([
-                'event' => ['Tidak ada permintaan pembatalan yang perlu ditinjau.'],
-            ]);
-        }
-
         $validated = $request->validate([
             'review_note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $isForfeited = $this->isDpForfeited($event);
+        [$event, $isForfeited] = DB::transaction(function () use ($event, $validated): array {
+            $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
 
-        // Batalkan seluruh vendor assignment aktif
-        $event->vendorAssignments()
-            ->whereIn('eo_offer_status', ['pending', 'accepted'])
-            ->update(['eo_offer_status' => 'cancelled']);
+            if ($lockedEvent->cancellation_request_status !== 'pending' || in_array($lockedEvent->kanban_status, ['cancelled', 'rejected', 'done'], true)) {
+                throw ValidationException::withMessages([
+                    'event' => ['Tidak ada permintaan pembatalan yang perlu ditinjau.'],
+                ]);
+            }
 
-        $event->update([
-            'kanban_status' => 'cancelled',
-            'cancellation_reason' => $event->cancellation_request_reason,
-            'cancelled_at' => now(),
-            'cancellation_request_status' => 'approved',
-            'cancellation_review_note' => $validated['review_note'] ?? null,
-            'cancellation_reviewed_at' => now(),
-        ]);
+            $isForfeited = $this->isDpForfeited($lockedEvent);
+
+            // Batalkan seluruh vendor assignment aktif
+            $lockedEvent->vendorAssignments()
+                ->whereIn('eo_offer_status', ['pending', 'accepted'])
+                ->update(['eo_offer_status' => 'cancelled']);
+
+            $lockedEvent->update([
+                'kanban_status' => 'cancelled',
+                'cancellation_reason' => $lockedEvent->cancellation_request_reason,
+                'cancelled_at' => now(),
+                'cancellation_request_status' => 'approved',
+                'cancellation_review_note' => $validated['review_note'] ?? null,
+                'cancellation_reviewed_at' => now(),
+            ]);
+
+            return [$lockedEvent, $isForfeited];
+        });
 
         // Kirim notifikasi email ke klien
         $clientEmail = $event->client?->email;

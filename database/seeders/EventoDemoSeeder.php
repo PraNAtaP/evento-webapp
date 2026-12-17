@@ -81,6 +81,18 @@ SVG);
                 ['Workshop Fotografi', 'workshop', 'done', $packages['dokumentasi'][0], 'accepted'],
                 ['Seminar Kreatif', 'seminar', 'rejected', null, null],
                 ['Expo Komunitas', 'expo', 'cancelled', null, null],
+                ['Workshop Batik Pemula', 'workshop', 'request', null, null],
+                ['Pernikahan Maya dan Fajar', 'wedding', 'drafting_quotation', $packages['dekorasi'][0], 'pending'],
+                ['Ulang Tahun Keluarga Kirana', 'birthday', 'client_review', $packages['dokumentasi'][1], 'accepted'],
+                ['Expo Produk UMKM Malang', 'expo', 'awaiting_dp', $packages['audio'][1], 'accepted'],
+                ['Seminar Bisnis Berkelanjutan', 'seminar', 'awaiting_dp', $packages['venue'][1], 'accepted'],
+                ['Ulang Tahun Damar', 'birthday', 'on_progress', $packages['dekorasi'][0], 'accepted'],
+                ['Workshop Kopi Nusantara', 'workshop', 'on_progress', $packages['katering'][0], 'accepted'],
+                ['Expo Inovasi Kampus', 'expo', 'done', $packages['audio'][1], 'accepted'],
+                ['Pernikahan Citra dan Bagas', 'wedding', 'done', $packages['katering'][1], 'accepted'],
+                ['Ulang Tahun Komunitas Lari', 'birthday', 'rejected', null, null],
+                ['Pernikahan Nina dan Galih', 'wedding', 'cancelled', null, null],
+                ['Seminar Literasi Keuangan', 'seminar', 'request', null, null],
             ] as $index => [$name, $category, $stage, $package, $offerStatus]) {
                 $eventName = "[DEMO] {$name}";
                 if ($client->events()->where('event_name', $eventName)->exists()) {

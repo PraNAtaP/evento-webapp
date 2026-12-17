@@ -6,6 +6,7 @@ import {
     formatDateToYMD,
     generateWhatsAppUrl,
     normalizeWhatsAppPhone,
+    parseYmdLocal,
 } from "./BookingCalendar";
 
 describe("CATEGORY_CONFIG", () => {
@@ -25,6 +26,21 @@ describe("formatDateToYMD", () => {
     it("mengembalikan string kosong bila input kosong", () => {
         expect(formatDateToYMD(null)).toBe("");
         expect(formatDateToYMD(undefined)).toBe("");
+    });
+});
+
+describe("parseYmdLocal", () => {
+    it("mem-parsing YYYY-MM-DD sebagai tanggal lokal tanpa pergeseran hari", () => {
+        const parsed = parseYmdLocal("2027-01-15");
+        expect(parsed).toBeInstanceOf(Date);
+        expect(formatDateToYMD(parsed)).toBe("2027-01-15");
+        expect(parsed.getHours()).toBe(0);
+    });
+
+    it("mengembalikan null untuk input kosong atau tidak valid", () => {
+        expect(parseYmdLocal("")).toBeNull();
+        expect(parseYmdLocal(null)).toBeNull();
+        expect(parseYmdLocal("bukan-tanggal")).toBeNull();
     });
 });
 

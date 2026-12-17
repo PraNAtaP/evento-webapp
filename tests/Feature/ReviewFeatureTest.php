@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Event;
+use App\Models\EventVendorAssignment;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,8 +20,13 @@ class ReviewFeatureTest extends TestCase
 
         $event = Event::factory()->create([
             'client_id' => $client->id,
-            'kanban_status' => 'completed',
+            'kanban_status' => 'done',
             'completed_at' => now(),
+        ]);
+
+        EventVendorAssignment::factory()->accepted()->create([
+            'event_id' => $event->id,
+            'vendor_id' => $vendor->id,
         ]);
 
         $response = $this->actingAs($client)->postJson("/api/events/{$event->id}/reviews", [
@@ -70,7 +76,7 @@ class ReviewFeatureTest extends TestCase
 
         $event = Event::factory()->create([
             'client_id' => $clientOwner->id,
-            'kanban_status' => 'completed',
+            'kanban_status' => 'done',
             'completed_at' => now(),
         ]);
 
@@ -80,5 +86,19 @@ class ReviewFeatureTest extends TestCase
         ]);
 
         $response->assertStatus(403);
+    }
+
+    public function test_only_event_owner_can_review_assigned_vendors(): void
+    {
+        $client = User::factory()->client()->create();
+        $event = Event::factory()->create(['client_id' => $client->id, 'kanban_status' => 'done']);
+        $vendor = Vendor::factory()->create();
+        $url = "/api/events/{$event->id}/reviews";
+        $payload = ['reviewee_type' => 'vendor', 'vendor_id' => $vendor->id, 'rating' => 5];
+
+        $this->actingAs($client, 'sanctum')->postJson($url, $payload)->assertUnprocessable();
+        $this->actingAs(User::factory()->vendor()->create(), 'sanctum')->postJson($url, $payload)->assertForbidden();
+        $this->actingAs(User::factory()->eo()->create(), 'sanctum')->postJson($url, $payload)->assertForbidden();
+        $this->assertDatabaseEmpty('reviews');
     }
 }

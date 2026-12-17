@@ -20,76 +20,28 @@ export default function VerifyEmailNotice() {
         return role === "vendor" ? "/vendor/dashboard?verified=1" : "/client/dashboard?verified=1";
     }, []);
 
-    // Fungsi untuk memeriksa apakah akun sudah diverifikasi
     const checkVerificationStatus = useCallback(async () => {
-        try {
-            // 1. Cek via endpoint status verifikasi khusus (bisa dicek meski belum login di tab ini)
-            if (displayEmail) {
-                const res = await api.get(`/email/verification-status?email=${encodeURIComponent(displayEmail)}`);
-                if (res.data?.verified === true) {
-                    if (res.data?.token) {
-                        localStorage.setItem("auth_token", res.data.token);
-                    }
-                    localStorage.setItem("email_verified", "true");
-                    window.location.href = getDashboardPath(res.data?.role || user?.role);
-                    return true;
-                }
-            }
+        if (!isAuthenticated) return false;
 
-            // 2. Jika user sedang login di tab ini, refresh data user
-            if (isAuthenticated) {
-                const freshUser = await refreshUser();
-                if (freshUser && (freshUser.email_verified_at || freshUser.is_email_verified === true)) {
-                    localStorage.setItem("email_verified", "true");
-                    window.location.href = getDashboardPath(freshUser.role);
-                    return true;
-                }
-            }
-        } catch {
-            // Ignore polling errors
-        }
-        return false;
-    }, [displayEmail, isAuthenticated, refreshUser, getDashboardPath, user?.role]);
+        const freshUser = await refreshUser();
+        if (!freshUser?.email_verified_at && freshUser?.is_email_verified !== true) return false;
 
-    // Auto-polling & Event Listeners (Tab Focus / Cross-tab Storage)
+        navigate(getDashboardPath(freshUser.role), { replace: true });
+        return true;
+    }, [isAuthenticated, refreshUser, navigate, getDashboardPath]);
+
     useEffect(() => {
-        // Cek langsung saat komponen pertama kali dimuat
+        if (!isAuthenticated) return;
+
         checkVerificationStatus();
-
-        // 1. Background Polling setiap 2.5 detik
-        const intervalId = setInterval(() => {
-            checkVerificationStatus();
-        }, 2500);
-
-        // 2. Cek seketika saat user kembali membuka / fokus ke tab ini
-        const handleFocus = () => {
-            checkVerificationStatus();
-        };
-
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === "visible") {
-                checkVerificationStatus();
-            }
-        };
-
-        window.addEventListener("focus", handleFocus);
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-
-        // 3. Deteksi jika verifikasi berhasil di tab browser lain
-        const handleStorageChange = (e) => {
-            if (e.key === "email_verified" && e.newValue === "true") {
-                window.location.href = getDashboardPath(user?.role);
-            }
-        };
-        window.addEventListener("storage", handleStorageChange);
+        const intervalId = setInterval(checkVerificationStatus, 2500);
+        window.addEventListener("focus", checkVerificationStatus);
 
         return () => {
             clearInterval(intervalId);
-            window.removeEventListener("focus", handleFocus);
-            document.removeEventListener("visibilitychange", handleVisibilityChange);
-            window.removeEventListener("storage", handleStorageChange);
+            window.removeEventListener("focus", checkVerificationStatus);
         };
-    }, [checkVerificationStatus, getDashboardPath, user?.role]);
+    }, [isAuthenticated, checkVerificationStatus]);
 
     // Kirim ulang email verifikasi
     const handleResend = async () => {
@@ -126,7 +78,9 @@ export default function VerifyEmailNotice() {
         if (!verified) {
             setResendStatus({
                 type: "info",
-                message: "Email belum terverifikasi. Silakan buka email Anda dan klik tautan aktivasi terlebih dahulu.",
+                message: isAuthenticated
+                    ? "Email belum terverifikasi. Silakan buka email dan klik tautan aktivasi."
+                    : "Setelah membuka tautan aktivasi, silakan masuk kembali untuk melanjutkan.",
             });
             setIsChecking(false);
         }

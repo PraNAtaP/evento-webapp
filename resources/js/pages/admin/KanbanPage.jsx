@@ -109,9 +109,43 @@ export default function KanbanPage() {
     // Pindahkan kartu ke kolom lain melalui API backend
     const handleMoveCard = (cardId, newStatus) => {
         const targetEvent = events.find((evt) => String(evt.id) === String(cardId));
+        const currentStatus = targetEvent?.kanban_status ?? targetEvent?.status;
 
-        // Jika EO memindahkan ke tahapan review klien, tampilkan dialog input persentase DP
-        if (newStatus === "client_review") {
+        if (currentStatus === newStatus) {
+            return;
+        }
+
+        // Dialog input persentase DP hanya muncul saat memindahkan dari Penyusunan Penawaran ke Review Klien
+        // dan seluruh syarat pengiriman penawaran (vendor accepted, tidak ada pending, Biaya Jasa EO > 0) sudah terpenuhi
+        if (currentStatus === "drafting_quotation" && newStatus === "client_review") {
+            const assignments = targetEvent?.vendor_assignments || targetEvent?.vendorAssignments || [];
+            const hasAcceptedVendor = assignments.some(
+                (v) => (v.eo_offer_status ?? v.offer_status) === "accepted"
+            );
+            const hasPendingVendor = assignments.some(
+                (v) => (v.eo_offer_status ?? v.offer_status) === "pending"
+            );
+
+            if (assignments.length === 0) {
+                setActionError("Tidak dapat mengirim penawaran. Belum ada vendor yang di-assign ke acara ini.");
+                return;
+            }
+
+            if (!hasAcceptedVendor) {
+                setActionError("Tidak dapat mengirim penawaran. Minimal 1 vendor harus menerima tawaran (accepted).");
+                return;
+            }
+
+            if (hasPendingVendor) {
+                setActionError("Tidak dapat mengirim penawaran. Masih ada tawaran vendor yang belum dikonfirmasi (pending).");
+                return;
+            }
+
+            if (Number(targetEvent?.eo_fee || 0) <= 0) {
+                setActionError("Biaya jasa EO wajib diatur lebih dari Rp 0 di Board Inspector sebelum mengirim penawaran.");
+                return;
+            }
+
             const defaultPct = targetEvent?.dp_percentage
                 ? Number(targetEvent.dp_percentage)
                 : 30;
