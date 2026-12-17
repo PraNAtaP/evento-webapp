@@ -204,4 +204,80 @@ test.describe.serial("Pengujian E2E Bagian Nafisah - Kanban, Penugasan Vendor, P
         await expect(page).toHaveURL(/\/admin\/kanban/);
         await expect(page.getByText(/Papan Kanban Acara/i)).toBeVisible();
     });
+
+    test("NF07. Drag kartu dari Persiapan ke Review Klien tidak memunculkan popup Set DP dan langsung ditolak", async ({
+        page,
+    }) => {
+        await login(page, EO_EMAIL);
+        await page.goto("/admin/kanban");
+        await expect(page.getByText(/Papan Kanban Acara/i)).toBeVisible();
+
+        const sourceCard = page.locator('[draggable="true"]', { hasText: "Pernikahan Akbar Raden & Ayu" }).first();
+        await expect(sourceCard).toBeVisible({ timeout: 10000 });
+
+        const clientReviewColumn = page
+            .locator("div.w-80", { has: page.getByRole("heading", { name: /^Review Klien$/i }) })
+            .first();
+        await expect(clientReviewColumn).toBeVisible();
+
+        const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+        await sourceCard.dispatchEvent("dragstart", { dataTransfer });
+        await clientReviewColumn.dispatchEvent("dragover", { dataTransfer });
+        await clientReviewColumn.dispatchEvent("drop", { dataTransfer });
+        await sourceCard.dispatchEvent("dragend");
+
+        // Popup Set DP tidak boleh muncul untuk perpindahan mundur dari Persiapan
+        await expect(page.getByText(/Batas validasi: 10% - 100%/i)).toHaveCount(0);
+        await expect(page.getByText(/Perpindahan Ditolak:/i)).toBeVisible({ timeout: 10000 });
+        await expect(page.getByText(/Perpindahan mundur status tidak diizinkan/i)).toBeVisible();
+    });
+
+    test("NF08. Drag kartu dari Penyusunan Penawaran tanpa vendor ke Review Klien tidak memunculkan popup Set DP dan menampilkan warning", async ({
+        page,
+    }) => {
+        await page.route("**/api/admin/kanban", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    events: [
+                        {
+                            id: 9902,
+                            event_name: "Acara Tanpa Vendor Uji",
+                            category: "seminar",
+                            event_date: "2027-09-10",
+                            kanban_status: "drafting_quotation",
+                            estimated_budget: 20000000,
+                            eo_fee: 0,
+                            vendor_assignments: [],
+                            payments: [],
+                            client: { id: 1, name: "Klien Uji" },
+                        },
+                    ],
+                }),
+            });
+        });
+
+        await login(page, EO_EMAIL);
+        await page.goto("/admin/kanban");
+        await expect(page.getByText(/Papan Kanban Acara/i)).toBeVisible();
+
+        const sourceCard = page.locator('[draggable="true"]', { hasText: "Acara Tanpa Vendor Uji" }).first();
+        await expect(sourceCard).toBeVisible({ timeout: 10000 });
+
+        const clientReviewColumn = page
+            .locator("div.w-80", { has: page.getByRole("heading", { name: /^Review Klien$/i }) })
+            .first();
+        await expect(clientReviewColumn).toBeVisible();
+
+        const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+        await sourceCard.dispatchEvent("dragstart", { dataTransfer });
+        await clientReviewColumn.dispatchEvent("dragover", { dataTransfer });
+        await clientReviewColumn.dispatchEvent("drop", { dataTransfer });
+        await sourceCard.dispatchEvent("dragend");
+
+        await expect(page.getByText(/Batas validasi: 10% - 100%/i)).toHaveCount(0);
+        await expect(page.getByText(/Perpindahan Ditolak:/i)).toBeVisible();
+        await expect(page.getByText(/Belum ada vendor yang di-assign ke acara ini\./i)).toBeVisible();
+    });
 });
