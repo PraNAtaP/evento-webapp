@@ -578,4 +578,26 @@ class BookingTest extends TestCase
     {
         $this->getJson('/api/eo-contact')->assertUnauthorized();
     }
+
+    /**
+     * Memastikan booking klien menolak nominal anggaran Rp 0.
+     */
+    public function test_client_booking_rejects_zero_budget(): void
+    {
+        $client = User::factory()->client()->create();
+
+        $this->actingAs($client, 'sanctum')
+            ->postJson('/api/bookings', [
+                'event_name' => 'Acara Anggaran Nol',
+                'category' => 'birthday',
+                'guest_count' => 50,
+                'budget' => 0,
+                'has_own_venue' => false,
+                'preferred_province' => 'DKI Jakarta',
+                'preferred_city' => 'Kota Jakarta Selatan',
+                'event_date' => now()->addDays(20)->format('Y-m-d'),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['budget']);
+    }
 }

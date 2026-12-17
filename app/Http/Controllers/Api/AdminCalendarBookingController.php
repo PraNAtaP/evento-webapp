@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreEoManualBookingRequest;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\EventScheduleLockService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -94,25 +95,32 @@ class AdminCalendarBookingController extends Controller
             ? (int) $validated['client_id']
             : $request->user()->id;
 
+        $endDate = $isMultiDay ? ($validated['end_date'] ?? null) : null;
+
         try {
-            $event = Event::create([
-                'client_id' => $resolvedClientId,
-                'booked_by_eo' => true,
-                'manual_client_name' => $validated['manual_client_name'] ?? null,
-                'manual_client_contact' => $validated['manual_client_contact'] ?? null,
-                'event_name' => $validated['event_name'],
-                'category' => $validated['category'],
-                'guest_count' => $validated['guest_count'],
-                'budget' => $validated['budget'],
-                'has_own_venue' => (bool) $validated['has_own_venue'],
-                'venue' => $validated['has_own_venue'] ? ($validated['venue'] ?? null) : null,
-                'lat' => $validated['has_own_venue'] ? ($validated['lat'] ?? null) : null,
-                'lng' => $validated['has_own_venue'] ? ($validated['lng'] ?? null) : null,
-                'event_date' => $validated['event_date'],
-                'is_multi_day' => $isMultiDay,
-                'end_date' => $isMultiDay ? ($validated['end_date'] ?? null) : null,
-                'kanban_status' => 'request',
-            ]);
+            $event = app(EventScheduleLockService::class)->runWithScheduleLock(
+                startDate: $validated['event_date'],
+                endDate: $endDate,
+                conflictMessage: 'Tanggal sudah terisi oleh acara lain.',
+                callback: fn (): Event => Event::create([
+                    'client_id' => $resolvedClientId,
+                    'booked_by_eo' => true,
+                    'manual_client_name' => $validated['manual_client_name'] ?? null,
+                    'manual_client_contact' => $validated['manual_client_contact'] ?? null,
+                    'event_name' => $validated['event_name'],
+                    'category' => $validated['category'],
+                    'guest_count' => $validated['guest_count'],
+                    'budget' => $validated['budget'],
+                    'has_own_venue' => (bool) $validated['has_own_venue'],
+                    'venue' => $validated['has_own_venue'] ? ($validated['venue'] ?? null) : null,
+                    'lat' => $validated['has_own_venue'] ? ($validated['lat'] ?? null) : null,
+                    'lng' => $validated['has_own_venue'] ? ($validated['lng'] ?? null) : null,
+                    'event_date' => $validated['event_date'],
+                    'is_multi_day' => $isMultiDay,
+                    'end_date' => $endDate,
+                    'kanban_status' => 'request',
+                ]),
+            );
         } catch (UniqueConstraintViolationException|QueryException $e) {
             throw ValidationException::withMessages([
                 'event_date' => ['Tanggal sudah terisi oleh acara lain.'],

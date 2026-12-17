@@ -24,7 +24,9 @@ class AdminActionItemController extends Controller
     {
         $counts = [
             'new_requests' => Event::where('kanban_status', 'request')->count(),
-            'cancellation_requests' => Event::where('cancellation_request_status', 'pending')->count(),
+            'cancellation_requests' => Event::where('cancellation_request_status', 'pending')
+                ->whereNotIn('kanban_status', ['cancelled', 'rejected', 'done'])
+                ->count(),
             'revision_requests' => Event::where('kanban_status', Event::VENDOR_MANAGEABLE_STATUS)
                 ->whereNotNull('revision_requested_at')
                 ->count(),
