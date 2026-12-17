@@ -122,13 +122,17 @@ test("lonceng EO berbunyi hanya saat notifikasi baru muncul", async ({ page }) =
         { ...notifications[2], created_at: "2026-12-17T01:00:01Z" },
         { ...inbox[0], is_read: true },
     ];
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(page.getByText("Pendaftar vendor baru", { exact: true })).toBeVisible();
+    await expect.poll(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        return page.getByText("Pendaftar vendor baru", { exact: true }).isVisible();
+    }).toBe(true);
     await expect.poll(() => page.evaluate(() => window.chimeNotes)).toBe(2);
 
-    const repeated = page.waitForResponse("**/api/admin/notifications?limit=25");
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await repeated;
+    inbox = [{ ...inbox[0], title: "Pendaftar vendor yang sama" }, inbox[1]];
+    await expect.poll(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        return page.getByText("Pendaftar vendor yang sama", { exact: true }).isVisible();
+    }).toBe(true);
     expect(await page.evaluate(() => window.chimeNotes)).toBe(2);
 });
 
