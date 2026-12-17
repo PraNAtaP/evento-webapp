@@ -25,7 +25,7 @@ class PaymentRejectedMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            markdown: 'emails.payment.rejected',
+            view: 'emails.payment.rejected',
         );
     }
 }
