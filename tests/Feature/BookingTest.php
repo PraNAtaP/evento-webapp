@@ -198,6 +198,8 @@ class BookingTest extends TestCase
                 'guest_count' => 200,
                 'budget' => 45000000,
                 'has_own_venue' => false,
+                'preferred_province' => 'Jawa Timur',
+                'preferred_city' => 'Kota Malang',
                 'event_date' => $startDate,
                 'is_multi_day' => true,
                 'end_date' => $endDate,
@@ -396,6 +398,8 @@ class BookingTest extends TestCase
                 'guest_count' => 30,
                 'budget' => 5000000,
                 'has_own_venue' => false,
+                'preferred_province' => 'Jawa Timur',
+                'preferred_city' => 'Kota Malang',
                 'lat' => -7.9797,
                 'lng' => 112.6304,
                 'event_date' => now()->addDays(20)->format('Y-m-d'),
@@ -403,10 +407,12 @@ class BookingTest extends TestCase
 
         $response->assertStatus(201)
             ->assertJsonPath('event.lat', null)
-            ->assertJsonPath('event.lng', null);
+            ->assertJsonPath('event.lng', null)
+            ->assertJsonPath('event.venue', 'Preferensi Area: Kota Malang, Jawa Timur');
 
         $this->assertDatabaseHas('events', [
             'event_name' => 'Ulang Tahun Anak',
+            'venue' => 'Preferensi Area: Kota Malang, Jawa Timur',
             'lat' => null,
             'lng' => null,
         ]);
@@ -504,6 +510,65 @@ class BookingTest extends TestCase
             ->assertJsonPath('phone', '6285712345678')
             ->assertJsonPath('display_phone', '0857-1234-5678')
             ->assertJsonPath('is_fallback', false);
+    }
+
+    /**
+     * Memastikan preferensi provinsi & kota (wilayah Indonesia) wajib diisi jika has_own_venue = false.
+     */
+    public function test_booking_without_own_venue_requires_preferred_indonesia_region(): void
+    {
+        $client = User::factory()->client()->create();
+
+        $response = $this->actingAs($client, 'sanctum')
+            ->postJson('/api/bookings', [
+                'event_name' => 'Acara Tanpa Lokasi Sendiri',
+                'category' => 'birthday',
+                'guest_count' => 50,
+                'budget' => 10000000,
+                'has_own_venue' => false,
+                'event_date' => now()->addDays(20)->format('Y-m-d'),
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['preferred_province', 'preferred_city']);
+    }
+
+    /**
+     * Memastikan preferensi provinsi / kota di luar wilayah Indonesia ditolak.
+     */
+    public function test_booking_without_own_venue_rejects_region_outside_indonesia(): void
+    {
+        $client = User::factory()->client()->create();
+
+        // Kasus 1: Provinsi di luar Indonesia
+        $this->actingAs($client, 'sanctum')
+            ->postJson('/api/bookings', [
+                'event_name' => 'Acara Luar Negeri',
+                'category' => 'seminar',
+                'guest_count' => 80,
+                'budget' => 25000000,
+                'has_own_venue' => false,
+                'preferred_province' => 'Tokyo',
+                'preferred_city' => 'Shibuya',
+                'event_date' => now()->addDays(40)->format('Y-m-d'),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['preferred_province']);
+
+        // Kasus 2: Provinsi Indonesia tetapi kota tidak sesuai / luar negeri
+        $this->actingAs($client, 'sanctum')
+            ->postJson('/api/bookings', [
+                'event_name' => 'Acara Kota Tidak Valid',
+                'category' => 'seminar',
+                'guest_count' => 80,
+                'budget' => 25000000,
+                'has_own_venue' => false,
+                'preferred_province' => 'DKI Jakarta',
+                'preferred_city' => 'Singapore',
+                'event_date' => now()->addDays(40)->format('Y-m-d'),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['preferred_city']);
     }
 
     /**
