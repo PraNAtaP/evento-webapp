@@ -24,6 +24,26 @@ function notificationDestination(notification) {
     return notification.action_url;
 }
 
+function playNotificationChime(context) {
+    if (context?.state !== "running") return;
+
+    const start = context.currentTime;
+    [659.25, 987.77].forEach((frequency, index) => {
+        const noteStart = start + index * 0.09;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.09, noteStart + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, noteStart + 0.23);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(noteStart);
+        oscillator.stop(noteStart + 0.24);
+    });
+}
+
 export default function NotificationBell() {
     const navigate = useNavigate();
     const [isOpen, setIsOpen] = useState(false);
@@ -38,52 +58,87 @@ export default function NotificationBell() {
     );
 
     const dropdownRef = useRef(null);
-    const previousUnreadCountRef = useRef(0);
-    const hasInitialLoadedRef = useRef(false);
+    const audioContextRef = useRef(null);
+    const incomingNotificationRef = useRef(null);
+    const fetchingRef = useRef(false);
+
+    useEffect(() => {
+        const unlockAudio = () => {
+            const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+            if (!AudioContext) return;
+
+            try {
+                const context = audioContextRef.current ?? new AudioContext();
+                audioContextRef.current = context;
+                if (context.state !== "running") context.resume().catch(() => {});
+            } catch {
+                // Notifikasi visual tetap tersedia jika audio diblokir peramban.
+            }
+        };
+        window.addEventListener("click", unlockAudio, true);
+        window.addEventListener("keydown", unlockAudio, true);
+
+        return () => {
+            window.removeEventListener("click", unlockAudio, true);
+            window.removeEventListener("keydown", unlockAudio, true);
+            audioContextRef.current?.close().catch(() => {});
+            audioContextRef.current = null;
+        };
+    }, []);
 
     // Ambil data notifikasi dari API
     const fetchNotifications = useCallback(async (isSilent = false) => {
+        if (fetchingRef.current) return;
+        fetchingRef.current = true;
         if (!isSilent) setIsLoading(true);
         try {
             const res = await api.get("/admin/notifications?limit=25");
             const data = res.data?.data || [];
             const sum = res.data?.summary || { unread_count: 0, total_count: 0 };
 
-            // Cek apakah ada notifikasi baru untuk Web Notification browser
+            const previous = incomingNotificationRef.current;
+            const newest = previous && data.find((item) =>
+                !item.is_read && !previous.ids.has(item.id) &&
+                (Date.parse(item.created_at) || 0) >= previous.latest
+            );
+            const ids = previous?.ids ?? new Set();
+            let latest = previous?.latest ?? 0;
+            for (const item of data) {
+                ids.add(item.id);
+                latest = Math.max(latest, Date.parse(item.created_at) || 0);
+            }
+            incomingNotificationRef.current = { ids, latest };
+            setNotifications(data);
+            setSummary(sum);
+
+            if (newest) playNotificationChime(audioContextRef.current);
+
             if (
-                hasInitialLoadedRef.current &&
-                sum.unread_count > previousUnreadCountRef.current &&
+                newest &&
                 typeof window !== "undefined" &&
                 "Notification" in window &&
                 Notification.permission === "granted"
             ) {
-                const newest = data[0];
-                if (newest && !newest.is_read) {
-                    try {
-                        const browserNotif = new Notification(newest.title, {
-                            body: newest.message,
-                            icon: "/logo.png",
-                        });
-                        browserNotif.onclick = () => {
-                            window.focus();
-                            const destination = notificationDestination(newest);
-                            if (destination) {
-                                navigate(destination);
-                            }
-                        };
-                    } catch {
-                        // Ignore notification errors in restrictive environments
-                    }
+                try {
+                    const browserNotif = new Notification(newest.title, {
+                        body: newest.message,
+                        icon: "/logo.png",
+                    });
+                    browserNotif.onclick = () => {
+                        window.focus();
+                        const destination = notificationDestination(newest);
+                        if (destination) {
+                            navigate(destination);
+                        }
+                    };
+                } catch {
+                    // Ignore notification errors in restrictive environments
                 }
             }
-
-            previousUnreadCountRef.current = sum.unread_count;
-            hasInitialLoadedRef.current = true;
-            setNotifications(data);
-            setSummary(sum);
         } catch {
             // Abaikan kesalahan koneksi polling
         } finally {
+            fetchingRef.current = false;
             if (!isSilent) setIsLoading(false);
         }
     }, [navigate]);
