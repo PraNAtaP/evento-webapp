@@ -85,3 +85,32 @@ test("rincian vendor terbuka dari notifikasi", async ({ page }) => {
     await page.getByRole("button", { name: "Tutup", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/vendors$/);
 });
+
+test("polling diskusi tidak mengganti tampilan kosong atau menarik halaman", async ({ page }) => {
+    await page.clock.install();
+    await page.addInitScript(() => {
+        window.discussionScrollCalls = 0;
+        Element.prototype.scrollIntoView = function () {
+            if (this.parentElement?.parentElement?.textContent.includes("Diskusi & Catatan Khusus Acara")) {
+                window.discussionScrollCalls += 1;
+            }
+        };
+    });
+    let requests = 0;
+    let respondToPoll;
+    const pendingPoll = new Promise((resolve) => { respondToPoll = resolve; });
+    await page.route("**/api/events/42/discussions", async (route) => {
+        requests += 1;
+        const messages = requests === 1 ? [] : await pendingPoll;
+        await route.fulfill({ json: { data: messages } });
+    });
+    await page.goto("/admin/kanban?event=42");
+    await expect(page.getByText("Belum ada catatan diskusi")).toBeVisible();
+
+    await page.clock.fastForward(8_100);
+    await expect.poll(() => requests).toBe(2);
+    await expect(page.getByText("Belum ada catatan diskusi")).toBeVisible();
+    respondToPoll([{ id: 9, user_id: 2, sender_role: "client", message: "Catatan baru dari klien" }]);
+    await expect(page.getByText("Catatan baru dari klien")).toBeVisible();
+    expect(await page.evaluate(() => window.discussionScrollCalls)).toBe(0);
+});
