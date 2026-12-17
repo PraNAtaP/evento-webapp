@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\RescheduleEventRequest;
 use App\Http\Resources\EventInspectorResource;
 use App\Mail\CancellationApprovedMail;
+use App\Mail\EventRescheduledMail;
 use App\Models\Event;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
@@ -40,29 +42,83 @@ class EventInspectorController extends Controller
     public function reschedule(RescheduleEventRequest $request, Event $event): JsonResponse
     {
         $validated = $request->validated();
-        $isMultiDay = (bool) ($validated['is_multi_day'] ?? false);
-        $endDate = $isMultiDay ? ($validated['end_date'] ?? null) : null;
+        [$event, $previousSchedule, $newSchedule] = DB::transaction(function () use ($event, $validated): array {
+            $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+            if (! in_array($event->kanban_status, RescheduleEventRequest::ALLOWED_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'event_date' => ['Reschedule hanya diperbolehkan untuk acara dengan status Request hingga Menunggu DP.'],
+                ]);
+            }
 
-        $event->event_date = $validated['event_date'];
-        $event->is_multi_day = $isMultiDay;
-        $event->end_date = $endDate;
-        // Pastikan updated_at sinkron dengan waktu perubahan terakhir meskipun tanggal kebetulan dikirim sama
-        $event->updated_at = Carbon::now();
-        $event->save();
+            $previousSchedule = $this->formatSchedule($event);
+            $event->is_multi_day = (bool) ($validated['is_multi_day'] ?? false);
+            $event->event_date = $validated['event_date'];
+            $event->end_date = $event->is_multi_day ? $validated['end_date'] : null;
+            $event->updated_at = Carbon::now();
+            $event->save();
+
+            return [$event, $previousSchedule, $this->formatSchedule($event)];
+        });
 
         $event->load([
             'client:id,name,email',
-            'vendorAssignments' => fn($query) => $query->orderBy('id'),
+            'vendorAssignments' => fn ($query) => $query->orderBy('id'),
             'vendorAssignments.package:id,vendor_id,package_name,price',
             'vendorAssignments.vendor:id,business_name,category',
             'payments',
         ]);
+
+        if ($previousSchedule !== $newSchedule) {
+            $this->sendRescheduleEmails($event, $previousSchedule, $newSchedule);
+        }
 
         return response()->json([
             'message' => 'Jadwal acara berhasil diperbarui (Reschedule).',
             'data' => new EventInspectorResource($event),
             'event' => $event,
         ]);
+    }
+
+    private function formatSchedule(Event $event): string
+    {
+        $start = $event->event_date->locale('id')->translatedFormat('d F Y');
+
+        if ($event->is_multi_day && $event->end_date) {
+            return $start.' – '.$event->end_date->locale('id')->translatedFormat('d F Y');
+        }
+
+        return $start;
+    }
+
+    private function sendRescheduleEmails(Event $event, string $previousSchedule, string $newSchedule): void
+    {
+        $recipients = $event->vendorAssignments()
+            ->where('eo_offer_status', 'accepted')
+            ->with('vendor.user:id,email')
+            ->get()
+            ->pluck('vendor.user.email')
+            ->filter()
+            ->mapWithKeys(fn (string $email) => [$email => url('/vendor/job-offers')]);
+
+        if ($event->client?->email) {
+            $recipients->put($event->client->email, url('/client/booked-events'));
+        }
+
+        foreach ($recipients as $email => $portalUrl) {
+            try {
+                Mail::to($email)->send(new EventRescheduledMail(
+                    $event->event_name,
+                    $previousSchedule,
+                    $newSchedule,
+                    $portalUrl,
+                ));
+            } catch (\Throwable $e) {
+                Log::warning('Gagal mengirim email perubahan jadwal acara.', [
+                    'event_id' => $event->id,
+                    'exception' => $e,
+                ]);
+            }
+        }
     }
 
     /**
