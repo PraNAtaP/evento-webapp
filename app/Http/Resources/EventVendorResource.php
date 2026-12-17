@@ -27,6 +27,7 @@ class EventVendorResource extends JsonResource
             'category' => $category !== '' ? $category : null,
             'package_name' => $this->package_name,
             'package_price' => $this->package_price !== null ? (float) $this->package_price : null,
+            'quantity' => max(1, (int) ($this->quantity ?? 1)),
             'price' => (float) $this->locked_price,
             'notes' => $this->notes,
             'offer_status' => $this->eo_offer_status,

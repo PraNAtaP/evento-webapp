@@ -32,7 +32,7 @@ class VendorProgressController extends Controller
             ->where('vendor_id', $vendor->id)
             ->where('eo_offer_status', 'accepted')
             ->whereHas('event', function ($q) {
-                $q->whereNotIn('kanban_status', ['cancelled', 'rejected', 'done']);
+                $q->whereNotIn('kanban_status', ['cancelled', 'rejected', 'done', 'completed']);
             })
             ->latest()
             ->get()
@@ -71,7 +71,7 @@ class VendorProgressController extends Controller
         }
 
         // Acara yang sudah selesai, dibatalkan, atau ditolak tidak dapat diisi progres.
-        if (in_array($assignment->event->kanban_status, ['cancelled', 'rejected', 'done'], true)) {
+        if (in_array($assignment->event->kanban_status, ['cancelled', 'rejected', 'done', 'completed'], true)) {
             return response()->json([
                 'message' => 'Tidak dapat memperbarui progres untuk acara yang sudah selesai, dibatalkan, atau ditolak.',
             ], 422);

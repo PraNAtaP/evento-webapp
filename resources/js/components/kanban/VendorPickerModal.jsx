@@ -215,6 +215,11 @@ function VendorStep({ eventId, active, onSelect }) {
                                                 {orDash(vendor.address)}
                                             </span>
                                             <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                                                <span className="font-semibold text-amber-800">
+                                                    {vendor.review_count > 0
+                                                        ? `★ ${vendor.average_rating}/5 (${vendor.review_count} ulasan)`
+                                                        : "Belum ada ulasan"}
+                                                </span>
                                                 <span className={hasPackages ? "text-slate-600" : "text-slate-400"}>
                                                     {hasPackages ? `${vendor.packages_count} paket` : "Belum ada paket"}
                                                 </span>
@@ -354,18 +359,23 @@ function PackageStep({ eventId, vendor, active, onSelect, onBack }) {
 }
 
 function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
+    const [quantity, setQuantity] = useState(1);
     const [notes, setNotes] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState({});
 
-    // Reset catatan dan error tiap kali paket yang dipilih berganti
+    // Reset jumlah, catatan, dan error tiap kali paket yang dipilih berganti
     useEffect(() => {
+        setQuantity(1);
         setNotes("");
         setErrors({});
     }, [pkg]);
 
     const packagePrice = Number(pkg?.price ?? 0);
     const isInvalidPackagePrice = Boolean(pkg) && (!Number.isFinite(packagePrice) || packagePrice <= 0);
+    const parsedQuantity = Number(quantity);
+    const isInvalidQuantity = !Number.isInteger(parsedQuantity) || parsedQuantity < 1 || parsedQuantity > 100;
+    const subtotalPrice = !isInvalidPackagePrice && !isInvalidQuantity ? packagePrice * parsedQuantity : packagePrice;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -376,12 +386,18 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
             return;
         }
 
+        if (isInvalidQuantity) {
+            setErrors({ quantity: "Jumlah paket harus bilangan bulat antara 1 sampai 100." });
+            return;
+        }
+
         setSubmitting(true);
         setErrors({});
 
         try {
             await api.post(`/events/${eventId}/vendors`, {
                 package_id: pkg.id,
+                quantity: parsedQuantity,
                 notes: notes.trim() === "" ? null : notes.trim(),
             });
             await onAdded();
@@ -416,9 +432,65 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
                             <span className="text-xs text-slate-500">Harga paket vendor</span>
                             <span className="text-sm font-extrabold text-slate-900">{formatRupiah(pkg.price)}</span>
                         </div>
+                        {parsedQuantity > 1 && !isInvalidQuantity && (
+                            <div className="pt-1 flex items-baseline justify-between gap-2">
+                                <span className="text-xs font-semibold text-slate-700">
+                                    Subtotal ({parsedQuantity} &times; {formatRupiah(pkg.price)})
+                                </span>
+                                <span className="text-sm font-black text-[#1D4A54]">
+                                    {formatRupiah(subtotalPrice)}
+                                </span>
+                            </div>
+                        )}
                         <p className="text-[11px] text-slate-500">
                             Harga mengikuti tarif resmi paket vendor dan tidak dapat diubah. Biaya jasa EO diatur terpisah per acara.
                         </p>
+                    </div>
+
+                    <div>
+                        <label htmlFor="vendor-quantity" className="block text-xs font-semibold text-slate-700">
+                            Jumlah Paket
+                        </label>
+                        <div className="mt-1 flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setQuantity((q) => Math.max(1, (Number(q) || 1) - 1))}
+                                disabled={submitting || parsedQuantity <= 1}
+                                aria-label="Kurangi jumlah paket"
+                                className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm disabled:opacity-40 cursor-pointer"
+                            >
+                                &minus;
+                            </button>
+                            <input
+                                id="vendor-quantity"
+                                type="number"
+                                min={1}
+                                max={100}
+                                step={1}
+                                value={quantity}
+                                onChange={(e) => setQuantity(e.target.value === "" ? "" : Number(e.target.value))}
+                                disabled={submitting}
+                                aria-invalid={Boolean(errors.quantity)}
+                                className="w-20 text-center px-3 py-2 text-sm font-bold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setQuantity((q) => Math.min(100, (Number(q) || 1) + 1))}
+                                disabled={submitting || parsedQuantity >= 100}
+                                aria-label="Tambah jumlah paket"
+                                className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm disabled:opacity-40 cursor-pointer"
+                            >
+                                +
+                            </button>
+                            <span className="text-[11px] text-slate-500">
+                                paket (mis. 2&times; untuk menggandakan porsi)
+                            </span>
+                        </div>
+                        {errors.quantity && (
+                            <p role="alert" className="mt-1 text-xs text-rose-600">
+                                {errors.quantity}
+                            </p>
+                        )}
                     </div>
 
                     {isInvalidPackagePrice && (
@@ -464,7 +536,7 @@ function FormStep({ eventId, vendor, pkg, active, onBack, onAdded }) {
 
                     <button
                         type="submit"
-                        disabled={submitting || isInvalidPackagePrice}
+                        disabled={submitting || isInvalidPackagePrice || isInvalidQuantity}
                         className="w-full px-4 py-2.5 bg-[#2F3931] hover:bg-[#2F3931]/90 text-white font-semibold text-sm rounded-xl shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                     >
                         {submitting ? "Menyimpan..." : "Simpan"}

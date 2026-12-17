@@ -136,6 +136,8 @@ class InvoiceController extends Controller
             'assignment' => [
                 'id' => $assignment->id,
                 'package_name' => $assignment->package_name,
+                'quantity' => max(1, (int) ($assignment->quantity ?? 1)),
+                'unit_price' => (float) ($assignment->package_price ?? $assignment->package?->price ?? $vendorHonor),
                 'vendor_fee' => $vendorHonor,
                 'locked_price' => $vendorHonor,
                 'eo_offer_status' => $assignment->eo_offer_status,

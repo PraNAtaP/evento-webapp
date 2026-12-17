@@ -1,3 +1,4 @@
+import { Archive, Star, Wallet } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -119,6 +120,9 @@ const ROLE_MENUS = {
                 </svg>
             ),
         },
+        { title: "Riwayat Acara", path: "/admin/event-history", badge: null, icon: <Archive className="h-4 w-4" /> },
+        { title: "Rekap Kas", path: "/admin/cash-summary", badge: null, icon: <Wallet className="h-4 w-4" /> },
+        { title: "Ulasan EO", path: "/admin/reviews", badge: null, icon: <Star className="h-4 w-4" /> },
     ],
 
     vendor: [
@@ -156,6 +160,8 @@ const ROLE_MENUS = {
                 </svg>
             ),
         },
+        { title: "Riwayat Pekerjaan", path: "/vendor/job-history", badge: null, icon: <Archive className="h-4 w-4" /> },
+        { title: "Ulasan dari Klien", path: "/vendor/reviews", badge: null, icon: <Star className="h-4 w-4" /> },
     ],
 
     client: [
@@ -209,6 +215,7 @@ const ROLE_MENUS = {
                 </svg>
             ),
         },
+        { title: "Ulasan Saya", path: "/client/reviews", badge: null, icon: <Star className="h-4 w-4" /> },
     ],
 };
 

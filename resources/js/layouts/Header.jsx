@@ -8,6 +8,12 @@ import NotificationBell from "../components/notifications/NotificationBell";
  * Mapping rute ke judul halaman dan subjudul ramah pengguna
  */
 const ROUTE_TITLES = {
+    "/admin/event-history": { title: "Riwayat Acara", subtitle: "Lihat acara sebelumnya, penugasan vendor, dan dokumen transaksi" },
+    "/admin/cash-summary": { title: "Rekap Kas", subtitle: "Pantau pembayaran masuk dan pencairan honor vendor" },
+    "/admin/reviews": { title: "Ulasan EO", subtitle: "Baca ulasan dari klien setelah acara selesai" },
+    "/vendor/job-history": { title: "Riwayat Pekerjaan", subtitle: "Lihat pekerjaan terdahulu dan voucher honor" },
+    "/vendor/reviews": { title: "Ulasan dari Klien", subtitle: "Baca penilaian klien untuk layanan Anda" },
+    "/client/reviews": { title: "Ulasan Saya", subtitle: "Lihat ulasan yang pernah Anda berikan" },
     "/admin/orders": {
         title: "Pesanan Acara Masuk",
         subtitle: "Tinjau dan proses persetujuan atau penolakan booking baru dari klien",

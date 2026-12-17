@@ -237,25 +237,37 @@ export default function ClientInvoiceModal({ paymentId, onClose }) {
                                                 <th className="py-2.5 px-3 w-10 text-center">No</th>
                                                 <th className="py-2.5 px-3">Layanan / Vendor</th>
                                                 <th className="py-2.5 px-3">Nama Paket</th>
+                                                <th className="py-2.5 px-3 w-16 text-center">Qty</th>
                                                 <th className="py-2.5 px-3 text-right">Harga Kontrak</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-[#E8E2D7]">
-                                            {invoiceData.items.map((it, idx) => (
-                                                <tr key={idx} className="hover:bg-slate-50/50">
-                                                    <td className="py-2.5 px-3 text-center text-[#738075]">{idx + 1}</td>
-                                                    <td className="py-2.5 px-3 font-semibold text-[#2F3931]">
-                                                        {it.category}
-                                                        <span className="block text-[11px] font-normal text-[#738075]">
-                                                            {it.vendor_name}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-2.5 px-3 text-[#556056]">{it.package_name}</td>
-                                                    <td className="py-2.5 px-3 text-right font-bold text-[#2F3931]">
-                                                        {formatRupiah(it.price)}
-                                                    </td>
-                                                </tr>
-                                            ))}
+                                            {invoiceData.items.map((it, idx) => {
+                                                const qty = Math.max(1, Number(it.quantity || 1));
+                                                return (
+                                                    <tr key={idx} className="hover:bg-slate-50/50">
+                                                        <td className="py-2.5 px-3 text-center text-[#738075]">{idx + 1}</td>
+                                                        <td className="py-2.5 px-3 font-semibold text-[#2F3931]">
+                                                            {it.category}
+                                                            <span className="block text-[11px] font-normal text-[#738075]">
+                                                                {it.vendor_name}
+                                                            </span>
+                                                        </td>
+                                                        <td className="py-2.5 px-3 text-[#556056]">{it.package_name}</td>
+                                                        <td className="py-2.5 px-3 text-center font-semibold text-[#2F3931]">
+                                                            {qty}&times;
+                                                        </td>
+                                                        <td className="py-2.5 px-3 text-right font-bold text-[#2F3931]">
+                                                            <span>{formatRupiah(it.price)}</span>
+                                                            {qty > 1 && it.unit_price != null && (
+                                                                <span className="block text-[10px] font-normal text-[#738075]">
+                                                                    {qty} &times; {formatRupiah(it.unit_price)}
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
                                 </div>

@@ -416,8 +416,13 @@ function ClientVendorDetailModal({ assignment, isUnmasked, onClose, onPreviewIma
                                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#738075]">
                                     Paket Layanan yang Dipilih
                                 </span>
-                                <h4 className="text-sm font-extrabold text-[#2F3931] mt-0.5">
-                                    {assignment.package_name || pkg.package_name || "Paket Khusus"}
+                                <h4 className="text-sm font-extrabold text-[#2F3931] mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                    <span>{assignment.package_name || pkg.package_name || "Paket Khusus"}</span>
+                                    {Number(assignment.quantity || 1) > 1 && (
+                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#DAEBE3] text-[#224436] border border-[#BCD4C9] text-[10px] font-extrabold">
+                                            {Number(assignment.quantity)}&times;
+                                        </span>
+                                    )}
                                 </h4>
                             </div>
                             <div className="text-right">
@@ -425,6 +430,11 @@ function ClientVendorDetailModal({ assignment, isUnmasked, onClose, onPreviewIma
                                 <span className="text-sm font-black text-[#1D4A54]">
                                     {formatRupiah(assignment.locked_price || pkg.price)}
                                 </span>
+                                {Number(assignment.quantity || 1) > 1 && (
+                                    <span className="block text-[10px] text-[#738075]">
+                                        {Number(assignment.quantity)} &times; {formatRupiah((Number(assignment.locked_price || 0) / Number(assignment.quantity)) || pkg.price)}
+                                    </span>
+                                )}
                             </div>
                         </div>
 
@@ -1121,6 +1131,7 @@ export default function ClientBookedEventsPage() {
                                                                         Paket:
                                                                     </span>
                                                                     <p className="text-xs font-bold text-[#2F3931] truncate">
+                                                                        {Number(assignment.quantity || 1) > 1 ? `${Number(assignment.quantity)}× ` : ""}
                                                                         {assignment.package_name || pkg.package_name || "Paket Khusus"}
                                                                     </p>
                                                                 </div>

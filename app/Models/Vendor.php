@@ -147,7 +147,9 @@ class Vendor extends Model
      */
     public function getAverageRatingAttribute(): float
     {
-        $avg = $this->reviews()->avg('rating');
+        $avg = array_key_exists('reviews_avg_rating', $this->attributes)
+            ? $this->attributes['reviews_avg_rating']
+            : $this->reviews()->avg('rating');
 
         return $avg ? round((float) $avg, 1) : 0.0;
     }
@@ -157,6 +159,6 @@ class Vendor extends Model
      */
     public function getReviewCountAttribute(): int
     {
-        return $this->reviews()->count();
+        return (int) ($this->attributes['reviews_count'] ?? $this->reviews()->count());
     }
 }

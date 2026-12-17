@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'package_id',
     'package_name',
     'package_price',
+    'quantity',
     'eo_offer_status',
     'status',
     'client_approval',
@@ -49,6 +50,9 @@ class EventVendorAssignment extends Model
     protected static function booted(): void
     {
         static::creating(function (EventVendorAssignment $assignment) {
+            $assignment->quantity ??= 1;
+            $quantity = max(1, (int) $assignment->quantity);
+
             $needsPackage = $assignment->package_id
                 && ($assignment->locked_price === null
                     || $assignment->package_name === null
@@ -57,7 +61,7 @@ class EventVendorAssignment extends Model
             if ($needsPackage) {
                 $package = $assignment->package ?? VendorPackage::find($assignment->package_id);
                 if ($package) {
-                    $assignment->locked_price ??= $package->price;
+                    $assignment->locked_price ??= round((float) $package->price * $quantity, 2);
                     $assignment->package_name ??= $package->package_name;
                     $assignment->package_price ??= $package->price;
                 }
@@ -84,6 +88,7 @@ class EventVendorAssignment extends Model
     protected function casts(): array
     {
         return [
+            'quantity' => 'integer',
             'locked_price' => 'decimal:2',
             'package_price' => 'decimal:2',
             'payout_nominal' => 'decimal:2',
@@ -125,9 +130,14 @@ class EventVendorAssignment extends Model
      */
     public function getVendorHonorAmount(): float
     {
-        $basePrice = $this->package_price ?? $this->package?->price ?? $this->locked_price ?? 0;
+        $quantity = max(1, (int) ($this->quantity ?? 1));
+        $unitPrice = $this->package_price ?? $this->package?->price;
 
-        return (float) $basePrice;
+        if ($unitPrice !== null) {
+            return round((float) $unitPrice * $quantity, 2);
+        }
+
+        return (float) ($this->locked_price ?? 0);
     }
 
     /**

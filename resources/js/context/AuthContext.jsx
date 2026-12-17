@@ -94,7 +94,9 @@ export function AuthProvider({ children }) {
             case "eo":
                 return "/admin/dashboard";
             case "vendor":
-                return "/vendor/dashboard";
+                return currentUser?.vendor?.status === "approved" && currentUser.vendor.is_active !== false
+                    ? "/vendor/dashboard"
+                    : "/vendor/approval-status";
             case "client":
             default:
                 return "/client/dashboard";

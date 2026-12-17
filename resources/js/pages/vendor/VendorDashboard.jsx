@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
     Briefcase,
     Clock,
@@ -28,28 +28,26 @@ export default function VendorDashboard() {
     const [jobOffers, setJobOffers] = useState([]);
     const [activeJobs, setActiveJobs] = useState([]);
     const [packages, setPackages] = useState([]);
+    const [payoutSummary, setPayoutSummary] = useState(null);
     const [loading, setLoading] = useState(true);
 
     const vendor = user?.vendor;
-    const isUnverified = user && !user.email_verified_at && user.is_email_verified !== true;
-
-    if (isUnverified) {
-        return <Navigate to="/verify-email" replace />;
-    }
 
     useEffect(() => {
         const fetchDashboardData = async () => {
             setLoading(true);
             try {
-                const [offersRes, activeRes, packagesRes] = await Promise.all([
+                const [offersRes, activeRes, packagesRes, historyRes] = await Promise.all([
                     api.get("/vendor/job-offers").catch(() => ({ data: { data: [] } })),
                     api.get("/vendor/active-jobs").catch(() => ({ data: { data: [] } })),
                     api.get("/vendor/packages").catch(() => ({ data: { data: [] } })),
+                    api.get("/vendor/job-history").catch(() => null),
                 ]);
 
                 setJobOffers(offersRes.data?.data || []);
                 setActiveJobs(activeRes.data?.data || []);
                 setPackages(packagesRes.data?.data || []);
+                setPayoutSummary(historyRes?.data?.summary ?? null);
             } catch (err) {
                 console.error("Gagal memuat data dashboard vendor:", err);
             } finally {
@@ -63,11 +61,6 @@ export default function VendorDashboard() {
     // Perhitungan Statistik
     const pendingOffersCount = jobOffers.length;
     const activeJobsCount = activeJobs.length;
-    const paidJobs = activeJobs.filter((job) => job.payout_status === "paid");
-    const totalPaidOut = paidJobs.reduce(
-        (sum, job) => sum + (Number(job.payout_nominal || job.vendor_fee || job.package?.price || job.locked_price) || 0),
-        0
-    );
     const packagesCount = packages.length;
 
     const hasBankAccount = Boolean(
@@ -264,13 +257,13 @@ export default function VendorDashboard() {
                     </div>
                     <div className="mt-4">
                         <div className="text-xl font-black text-[#2F3931] truncate">
-                            {loading ? "..." : formatRupiah(totalPaidOut)}
+                            {loading ? "..." : payoutSummary ? formatRupiah(payoutSummary.paid_total) : "—"}
                         </div>
                         <div className="text-xs font-bold text-[#556056] mt-0.5">
                             Honor Lunas
                         </div>
                         <p className="text-[11px] text-[#738075] mt-0.5">
-                            {paidJobs.length} penugasan telah ditransfer
+                            {payoutSummary ? `${payoutSummary.paid_count} penugasan telah ditransfer` : "Ringkasan honor belum tersedia"}
                         </p>
                     </div>
                 </div>
@@ -352,6 +345,7 @@ export default function VendorDashboard() {
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#CFD8C4] text-[#33422A]">
+                                                        {Number(job.quantity || 1) > 1 ? `${Number(job.quantity)}× ` : ""}
                                                         {job.package?.package_name || "Paket Jasa"}
                                                     </span>
                                                     <span className="text-[11px] text-[#738075] flex items-center gap-1">
@@ -447,7 +441,7 @@ export default function VendorDashboard() {
                                                         {job.event?.name}
                                                     </h3>
                                                     <p className="text-xs text-[#738075] mt-0.5">
-                                                        Paket: <strong>{job.package?.package_name}</strong> • Honor:{" "}
+                                                        Paket: <strong>{Number(job.quantity || 1) > 1 ? `${Number(job.quantity)}× ` : ""}{job.package?.package_name}</strong> • Honor:{" "}
                                                         <strong>{formatRupiah(job.vendor_fee || job.package?.price || job.locked_price)}</strong>
                                                     </p>
                                                     <p className="text-[11px] text-[#556056] mt-1 flex items-center gap-1">
