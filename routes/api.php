@@ -32,9 +32,10 @@ use App\Http\Controllers\Api\VendorPackageController;
 use App\Http\Controllers\Api\VendorProgressController;
 use App\Http\Controllers\Api\VendorRegistrationController;
 use App\Http\Controllers\SeasonController;
+use App\Http\Middleware\EnsureActiveAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login'])->name('api.login');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1,login')->name('api.login');
 Route::post('/register', [CustomerRegistrationController::class, 'register'])->name('api.register');
 Route::post('/register/client', [CustomerRegistrationController::class, 'register'])->name('api.register.client');
 Route::post('/register/vendor', [VendorRegistrationController::class, 'register'])->name('api.register.vendor');
@@ -50,13 +51,13 @@ Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])
 // Verifikasi Email
 Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
     ->name('api.verification.verify');
-Route::get('/email/verification-status', [EmailVerificationController::class, 'status'])
-    ->name('api.verification.status');
 Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
     ->middleware('throttle:6,1')
     ->name('api.verification.send');
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function () {
+    Route::get('/email/verification-status', [EmailVerificationController::class, 'status'])
+        ->name('api.verification.status');
     Route::get('/user', [AuthController::class, 'me'])->name('api.me');
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
 
