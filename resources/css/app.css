@@ -91,6 +91,10 @@ body {
         display: none !important;
     }
 
+    body:has(> .vendor-payout-print) > :not(.vendor-payout-print) {
+        display: none !important;
+    }
+
     /* Reset background modal saat dialog cetak aktif */
     .print-modal-backdrop {
         position: static !important;
