@@ -6,12 +6,38 @@ use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\User;
 use Carbon\Carbon;
+use Database\Seeders\EventCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class EventCategoryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_seeded_catalog_exposes_five_categories_and_keeps_archived_history(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $archived = EventCategory::factory()->create([
+            'slug' => 'concert',
+            'is_active' => true,
+        ]);
+        $archived->forceFill(['is_archived' => true])->save();
+        $event = Event::factory()->create(['category' => $archived->slug]);
+
+        $this->seed(EventCategorySeeder::class);
+        $this->seed(EventCategorySeeder::class);
+
+        $expected = ['birthday', 'expo', 'seminar', 'wedding', 'workshop'];
+        foreach (['/api/admin/event-categories', '/api/event-categories'] as $url) {
+            $rows = $this->actingAs($eo, 'sanctum')->getJson($url)->assertOk()->json('data');
+            $slugs = array_column($rows, 'slug');
+            sort($slugs);
+            $this->assertSame($expected, $slugs);
+        }
+
+        $this->assertSame($archived->slug, $event->refresh()->category);
+        $this->assertTrue($archived->refresh()->is_archived);
+    }
 
     /**
      * Pengguna tanpa autentikasi tidak dapat mengakses endpoint kategori admin.

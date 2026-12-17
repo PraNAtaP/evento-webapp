@@ -28,6 +28,10 @@ class EventoDemoSeederTest extends TestCase
             'min_booking_days' => 14,
             'is_active' => true,
         ]);
+        $existingEvent = Event::factory()->create([
+            'event_name' => 'Acara Sebelum Demo',
+            'event_date' => now()->addDays(90)->toDateString(),
+        ]);
 
         $this->seed(EventoDemoSeeder::class);
         $this->seed(EventoDemoSeeder::class);
@@ -39,11 +43,20 @@ class EventoDemoSeederTest extends TestCase
         $this->assertFalse($legacy->refresh()->is_active);
         $this->assertSame(6, Vendor::count());
         $this->assertSame(10, VendorPackage::count());
-        $this->assertSame(8, Event::count());
-        $this->assertSame(6, Payment::query()->whereNotNull('invoice_snapshot')->count());
-        $this->assertSame(3, Payment::query()->whereNotNull('receipt_snapshot')->count());
-        $this->assertSame(1, EventVendorAssignment::query()->whereNotNull('payout_snapshot')->count());
-        $this->assertSame(4, ProgressLog::count());
+        $demoEvents = Event::query()->where('event_name', 'like', '[DEMO] %');
+        $this->assertSame(20, $demoEvents->count());
+        $this->assertSame(20, (clone $demoEvents)->distinct()->count('event_name'));
+        $this->assertSame(21, Event::count());
+        $this->assertDatabaseHas('events', [
+            'id' => $existingEvent->id,
+            'event_name' => $existingEvent->event_name,
+            'event_date' => $existingEvent->getRawOriginal('event_date'),
+            'kanban_status' => $existingEvent->kanban_status,
+        ]);
+        $this->assertSame(18, Payment::query()->whereNotNull('invoice_snapshot')->count());
+        $this->assertSame(9, Payment::query()->whereNotNull('receipt_snapshot')->count());
+        $this->assertSame(3, EventVendorAssignment::query()->whereNotNull('payout_snapshot')->count());
+        $this->assertSame(12, ProgressLog::count());
         Storage::disk('public')->assertExists('demo-evento/contoh-bukti-transfer.svg');
     }
 }

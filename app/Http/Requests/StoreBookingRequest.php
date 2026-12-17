@@ -143,7 +143,7 @@ class StoreBookingRequest extends FormRequest
                 $categoryLabel = ucfirst($category);
 
                 if ($categoryModel) {
-                    if (! $categoryModel->is_active) {
+                    if (! $categoryModel->is_active || $categoryModel->is_archived) {
                         $validator->errors()->add('category', 'Kategori acara yang dipilih sedang tidak aktif.');
 
                         return;

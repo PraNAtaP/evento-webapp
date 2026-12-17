@@ -35,6 +35,7 @@ class EventCategoryController extends Controller
     public function adminIndex(Request $request): JsonResponse
     {
         $categories = EventCategory::query()
+            ->where('is_archived', false)
             ->orderBy('id', 'asc')
             ->get()
             ->map(function (EventCategory $category) {
