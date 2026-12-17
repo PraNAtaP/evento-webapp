@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import api from "../../api/axios";
 import KanbanBoard from "../../components/kanban/KanbanBoard";
@@ -11,6 +12,7 @@ import {
 
 export default function KanbanPage() {
     const queryClient = useQueryClient();
+    const [searchParams, setSearchParams] = useSearchParams();
     const isExplicitDummy =
         import.meta.env.DEV && import.meta.env.VITE_USE_DUMMY_KANBAN === "true";
 
@@ -20,7 +22,7 @@ export default function KanbanPage() {
     const [actionError, setActionError] = useState(null);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("all");
-    const [selectedEventId, setSelectedEventId] = useState(null);
+    const selectedEventId = searchParams.get("event");
     const [dbCategories, setDbCategories] = useState([]);
 
     // Filter kategori mengikuti kategori acara yang dibuat EO (fallback ke daftar bawaan)
@@ -341,7 +343,7 @@ export default function KanbanPage() {
                     <KanbanBoard
                         cards={filteredEvents}
                         onMoveCard={handleMoveCard}
-                        onSelectCard={(card) => setSelectedEventId(card.id)}
+                        onSelectCard={(card) => setSearchParams({ event: card.id })}
                     />
                 </div>
             )}
@@ -349,7 +351,7 @@ export default function KanbanPage() {
             {/* Board Inspector (detail event, reschedule tanggal, & pembatalan acara) */}
             <BoardInspector
                 eventId={selectedEventId}
-                onClose={() => setSelectedEventId(null)}
+                onClose={() => setSearchParams({}, { replace: true })}
                 onQuotationSent={handleEventUpdated}
                 onEventRescheduled={handleEventUpdated}
                 onEventCancelled={handleEventUpdated}

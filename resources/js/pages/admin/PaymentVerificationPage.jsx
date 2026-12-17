@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api/axios';
 import PaymentCard from '../../components/payment/PaymentCard';
 import Toast from '../../components/ui/Toast'; // Import Toast
@@ -9,6 +9,8 @@ import RejectionModal from '../../components/ui/RejectionModal'; // Import Modal
 export default function PaymentVerificationPage() {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const focusedPaymentId = searchParams.get('payment');
 
     // State untuk Toast dan Modal Reject
     const [toast, setToast] = useState({ type: 'success', message: '' });
@@ -79,6 +81,9 @@ export default function PaymentVerificationPage() {
     }
 
     const pending = data?.filter((p) => p.status === 'pending_verification') || [];
+    const visiblePayments = focusedPaymentId
+        ? (data || []).filter((payment) => String(payment.id) === focusedPaymentId)
+        : pending;
 
     return (
         <div className="max-w-4xl mx-auto p-4 md:p-6 space-y-6">
@@ -95,7 +100,19 @@ export default function PaymentVerificationPage() {
                 </p>
             </div>
 
-            {pending.length === 0 ? (
+            {focusedPaymentId && (
+                <button
+                    type="button"
+                    onClick={() => setSearchParams({}, { replace: true })}
+                    className="cursor-pointer text-xs font-bold text-[#657166] hover:underline"
+                >
+                    Lihat semua pembayaran menunggu verifikasi
+                </button>
+            )}
+
+            {focusedPaymentId && visiblePayments.length === 0 ? (
+                <p role="status" className="text-xs text-[#738075]">Rincian pembayaran tidak ditemukan.</p>
+            ) : visiblePayments.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-[#E8E2D7] p-10 text-center shadow-xs">
                     <div className="w-12 h-12 bg-[#DAEBE3] rounded-2xl mx-auto mb-3 flex items-center justify-center text-[#2C483D] border border-[#BCD4C9]">
                         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -107,7 +124,7 @@ export default function PaymentVerificationPage() {
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {pending.map((payment) => (
+                    {visiblePayments.map((payment) => (
                         <PaymentCard
                             key={payment.id}
                             payment={payment}

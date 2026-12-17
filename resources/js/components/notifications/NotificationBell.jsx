@@ -14,6 +14,16 @@ import {
 } from "lucide-react";
 import api from "../../api/axios";
 
+function notificationDestination(notification) {
+    const { payment_id, vendor_id, event_id } = notification.metadata ?? {};
+
+    if (payment_id) return `/admin/payments?${new URLSearchParams({ payment: payment_id })}`;
+    if (vendor_id) return `/admin/vendors?${new URLSearchParams({ vendor: vendor_id })}`;
+    if (event_id) return `/admin/kanban?${new URLSearchParams({ event: event_id })}`;
+
+    return notification.action_url;
+}
+
 export default function NotificationBell() {
     const navigate = useNavigate();
     const [isOpen, setIsOpen] = useState(false);
@@ -56,8 +66,9 @@ export default function NotificationBell() {
                         });
                         browserNotif.onclick = () => {
                             window.focus();
-                            if (newest.action_url) {
-                                navigate(newest.action_url);
+                            const destination = notificationDestination(newest);
+                            if (destination) {
+                                navigate(destination);
                             }
                         };
                     } catch {
@@ -128,24 +139,26 @@ export default function NotificationBell() {
         }
     };
 
-    // Tandai 1 notifikasi telah dibaca
-    const handleMarkAsRead = async (id, actionUrl) => {
+    const openNotification = async (notification) => {
+        const destination = notificationDestination(notification);
+        if (destination) {
+            setIsOpen(false);
+            navigate(destination);
+        }
+
+        if (notification.is_read) return;
+
         try {
-            await api.patch(`/admin/notifications/${id}/read`);
+            const { data } = await api.patch(`/admin/notifications/${notification.id}/read`);
             setNotifications((prev) =>
-                prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+                prev.map((n) => (n.id === notification.id ? { ...n, is_read: true } : n))
             );
             setSummary((prev) => ({
                 ...prev,
-                unread_count: Math.max(0, prev.unread_count - 1),
+                unread_count: data.unread_count,
             }));
-
-            if (actionUrl) {
-                setIsOpen(false);
-                navigate(actionUrl);
-            }
         } catch {
-            // Handle error
+            // Status baca akan disinkronkan pada polling berikutnya.
         }
     };
 
@@ -368,7 +381,7 @@ export default function NotificationBell() {
                             filteredNotifications.map((n) => (
                                 <div
                                     key={n.id}
-                                    onClick={() => handleMarkAsRead(n.id, n.action_url)}
+                                    onClick={() => openNotification(n)}
                                     className={`p-3.5 transition-colors cursor-pointer flex items-start gap-3 relative group ${
                                         !n.is_read ? "bg-amber-50/50 hover:bg-amber-50" : "bg-white hover:bg-[#FAF6F0]/60"
                                     }`}
@@ -406,11 +419,18 @@ export default function NotificationBell() {
                                             {n.message}
                                         </p>
 
-                                        {n.action_url && (
-                                            <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#657166] hover:text-[#2F3931]">
+                                        {notificationDestination(n) && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    openNotification(n);
+                                                }}
+                                                className="mt-1 flex cursor-pointer items-center gap-1 text-[10px] font-bold text-[#657166] hover:text-[#2F3931]"
+                                            >
                                                 <span>Buka rincian</span>
                                                 <ExternalLink className="w-2.5 h-2.5" />
-                                            </div>
+                                            </button>
                                         )}
                                     </div>
 
