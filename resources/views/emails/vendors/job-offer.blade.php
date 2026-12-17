@@ -57,7 +57,7 @@
                                 </tr>
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075;">Lokasi Acara:</td>
-                                    <td style="padding: 6px 0; font-size: 12px; color: #2F3931;">{{ $event->location ?? '-' }}</td>
+                                    <td style="padding: 6px 0; font-size: 12px; color: #2F3931;">{{ $event->venue ?? '-' }}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075;">Paket Jasa Dipilih:</td>

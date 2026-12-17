@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UploadPaymentProofRequest;
 use App\Http\Requests\VerifyPaymentRequest;
+use App\Mail\PaymentRejectedMail;
 use App\Mail\PaymentVerifiedMail;
 use App\Models\Payment;
 use App\Services\AdminNotificationService;
@@ -193,12 +194,33 @@ class PaymentController extends Controller
 
             $message = 'Pembayaran berhasil diverifikasi sebagai LUNAS.';
         } else {
-            $payment->update([
-                'status' => 'unpaid',
-                'verified_by' => $user->id,
-                'verified_at' => now(),
-                'rejection_note' => $request->rejection_note,
-            ]);
+            $updated = Payment::query()->whereKey($payment->id)
+                ->where('status', 'pending_verification')
+                ->update([
+                    'status' => 'unpaid',
+                    'verified_by' => $user->id,
+                    'verified_at' => now(),
+                    'rejection_note' => $request->rejection_note,
+                ]);
+
+            if ($updated === 0) {
+                throw ValidationException::withMessages([
+                    'payment' => ['Pembayaran ini belum dalam status menunggu verifikasi.'],
+                ]);
+            }
+
+            $payment->refresh()->load('event.client');
+            $clientEmail = $payment->event->client?->email;
+            if ($clientEmail) {
+                try {
+                    Mail::to($clientEmail)->send(new PaymentRejectedMail($payment));
+                } catch (\Throwable $e) {
+                    Log::warning('Gagal mengirim email penolakan bukti pembayaran.', [
+                        'payment_id' => $payment->id,
+                        'exception' => $e,
+                    ]);
+                }
+            }
 
             $message = 'Pembayaran ditolak. Client diminta mengunggah ulang bukti transfer.';
         }

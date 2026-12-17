@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PaymentRejectedMail;
 use App\Models\Event;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -15,7 +17,9 @@ class PaymentVerificationTest extends TestCase
     use RefreshDatabase;
 
     private User $client;
+
     private User $eo;
+
     private Payment $dpPayment;
 
     protected function setUp(): void
@@ -80,6 +84,7 @@ class PaymentVerificationTest extends TestCase
 
     public function test_eo_can_reject_payment_with_reason_and_status_becomes_unpaid(): void
     {
+        Mail::fake();
         $this->dpPayment->update(['status' => 'pending_verification']);
 
         $this->actingAs($this->eo, 'sanctum')
@@ -95,6 +100,20 @@ class PaymentVerificationTest extends TestCase
             'status' => 'unpaid',
             'rejection_note' => 'Nominal transfer tidak sesuai.',
         ]);
+
+        Mail::assertSent(PaymentRejectedMail::class, function (PaymentRejectedMail $mail): bool {
+            $mail->assertSeeInHtml('Nominal transfer tidak sesuai.')
+                ->assertSeeInHtml('/client/payments');
+
+            return $mail->hasTo($this->client->email) && $mail->payment->is($this->dpPayment);
+        });
+
+        $this->patchJson("/api/payments/{$this->dpPayment->id}/verify", [
+            'action' => 'reject',
+            'rejection_note' => 'Nominal transfer tidak sesuai.',
+        ])->assertUnprocessable();
+
+        Mail::assertSentCount(1);
     }
 
     public function test_eo_reject_payment_requires_reason(): void
