@@ -1,42 +1,35 @@
 import { useState, useEffect, useRef } from "react";
-import { MessageSquare, Send, User, Clock, ShieldCheck, RefreshCw } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { MessageSquare, Send, Clock, RefreshCw } from "lucide-react";
 import api from "../../api/axios";
 import { useAuth } from "../../context/AuthContext";
 import { formatDateTime } from "../../utils/formatters";
 
-export default function EventDiscussionSection({ eventId, eventTitle = "Acara" }) {
+export default function EventDiscussionSection({ eventId }) {
     const { user } = useAuth();
-    const [messages, setMessages] = useState([]);
+    const queryClient = useQueryClient();
     const [inputMessage, setInputMessage] = useState("");
-    const [loading, setLoading] = useState(false);
     const [sending, setSending] = useState(false);
-    const messagesEndRef = useRef(null);
-
-    const fetchDiscussions = async () => {
-        if (!eventId) return;
-        setLoading(true);
-        try {
-            const res = await api.get(`/events/${eventId}/discussions`);
-            setMessages(res.data?.data || []);
-        } catch (err) {
-            console.error("Gagal memuat diskusi acara:", err);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchDiscussions();
-        // Polling riwayat pesan setiap 8 detik agar percakapan tetap sinkron
-        const interval = setInterval(() => {
-            if (!sending) fetchDiscussions();
-        }, 8000);
-        return () => clearInterval(interval);
-    }, [eventId]);
+    const messageListRef = useRef(null);
+    const sentMessageRef = useRef(null);
+    const queryKey = ["event-discussions", eventId];
+    const { data, isLoading, isFetching, isError, refetch } = useQuery({
+        queryKey,
+        queryFn: async ({ signal }) => {
+            const res = await api.get(`/events/${eventId}/discussions`, { signal });
+            return res.data?.data ?? [];
+        },
+        enabled: Boolean(eventId),
+        refetchInterval: sending ? false : 8000,
+    });
+    const messages = data ?? [];
 
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [messages]);
+        if (sentMessageRef.current?.eventId !== eventId || !messageListRef.current) return;
+        sentMessageRef.current = null;
+        const list = messageListRef.current;
+        list.scrollTop = list.scrollHeight;
+    }, [data, eventId]);
 
     const handleSendMessage = async (e) => {
         e.preventDefault();
@@ -49,7 +42,13 @@ export default function EventDiscussionSection({ eventId, eventTitle = "Acara" }
             });
             const newMsg = res.data?.data;
             if (newMsg) {
-                setMessages((prev) => [...prev, newMsg]);
+                await queryClient.cancelQueries({ queryKey });
+                sentMessageRef.current = { eventId };
+                queryClient.setQueryData(queryKey, (previous = []) =>
+                    previous.some((message) => message.id === newMsg.id)
+                        ? previous
+                        : [...previous, newMsg]
+                );
             }
             setInputMessage("");
         } catch (err) {
@@ -99,12 +98,12 @@ export default function EventDiscussionSection({ eventId, eventTitle = "Acara" }
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
-                        onClick={fetchDiscussions}
-                        disabled={loading}
+                        onClick={() => refetch()}
+                        disabled={isFetching}
                         className="p-1.5 text-[#738075] hover:text-[#2F3931] hover:bg-[#FAF6F0] rounded-lg transition cursor-pointer"
                         title="Segarkan diskusi"
                     >
-                        <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                        <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
                     </button>
                     <span className="text-[10px] font-bold text-[#738075] bg-[#FAF6F0] px-2.5 py-1 rounded-full border border-[#E8E2D7]">
                         {messages.length} Catatan
@@ -113,10 +112,14 @@ export default function EventDiscussionSection({ eventId, eventTitle = "Acara" }
             </div>
 
             {/* Area Pesan Thread */}
-            <div className="flex-1 overflow-y-auto max-h-80 min-h-[160px] p-3 space-y-3 bg-[#FAF6F0]/40 rounded-xl border border-[#E8E2D7]/70">
-                {loading && messages.length === 0 ? (
+            <div ref={messageListRef} className="flex-1 overflow-y-auto max-h-80 min-h-[160px] p-3 space-y-3 bg-[#FAF6F0]/40 rounded-xl border border-[#E8E2D7]/70">
+                {isLoading ? (
                     <div className="flex justify-center items-center h-32 text-xs text-[#738075]">
                         Memuat riwayat diskusi...
+                    </div>
+                ) : isError && !data ? (
+                    <div className="flex justify-center items-center h-32 text-xs text-rose-700">
+                        Gagal memuat riwayat diskusi. Coba segarkan.
                     </div>
                 ) : messages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-32 text-center text-[#738075]">
@@ -164,7 +167,6 @@ export default function EventDiscussionSection({ eventId, eventTitle = "Acara" }
                         );
                     })
                 )}
-                <div ref={messagesEndRef} />
             </div>
 
             {/* Input Kirim Pesan */}

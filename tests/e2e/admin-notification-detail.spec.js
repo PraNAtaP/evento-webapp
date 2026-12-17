@@ -85,3 +85,78 @@ test("rincian vendor terbuka dari notifikasi", async ({ page }) => {
     await page.getByRole("button", { name: "Tutup", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/vendors$/);
 });
+
+test("lonceng EO berbunyi hanya saat notifikasi baru muncul", async ({ page }) => {
+    await page.addInitScript(() => {
+        window.chimeNotes = 0;
+        window.AudioContext = class {
+            state = "suspended";
+            currentTime = 0;
+            destination = {};
+            async resume() { this.state = "running"; }
+            async close() {}
+            createOscillator() {
+                return {
+                    frequency: {},
+                    connect() {},
+                    start() { window.chimeNotes += 1; },
+                    stop() {},
+                };
+            }
+            createGain() {
+                return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+            }
+        };
+    });
+
+    let inbox = [{ ...notifications[0], created_at: "2026-12-17T01:00:00Z" }];
+    await page.route("**/api/admin/notifications?limit=25", (route) =>
+        route.fulfill({ json: { data: inbox, summary: { unread_count: 1, total_count: inbox.length } } })
+    );
+    await page.goto("/admin/orders");
+    await page.getByRole("button", { name: "Kotak Masuk Notifikasi" }).click();
+    await expect(page.getByText("Pesanan baru", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.chimeNotes)).toBe(0);
+
+    inbox = [
+        { ...notifications[2], created_at: "2026-12-17T01:00:01Z" },
+        { ...inbox[0], is_read: true },
+    ];
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.getByText("Pendaftar vendor baru", { exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.chimeNotes)).toBe(2);
+
+    const repeated = page.waitForResponse("**/api/admin/notifications?limit=25");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await repeated;
+    expect(await page.evaluate(() => window.chimeNotes)).toBe(2);
+});
+
+test("polling diskusi tidak mengganti tampilan kosong atau menarik halaman", async ({ page }) => {
+    await page.clock.install();
+    await page.addInitScript(() => {
+        window.discussionScrollCalls = 0;
+        Element.prototype.scrollIntoView = function () {
+            if (this.parentElement?.parentElement?.textContent.includes("Diskusi & Catatan Khusus Acara")) {
+                window.discussionScrollCalls += 1;
+            }
+        };
+    });
+    let requests = 0;
+    let respondToPoll;
+    const pendingPoll = new Promise((resolve) => { respondToPoll = resolve; });
+    await page.route("**/api/events/42/discussions", async (route) => {
+        requests += 1;
+        const messages = requests === 1 ? [] : await pendingPoll;
+        await route.fulfill({ json: { data: messages } });
+    });
+    await page.goto("/admin/kanban?event=42");
+    await expect(page.getByText("Belum ada catatan diskusi")).toBeVisible();
+
+    await page.clock.fastForward(8_100);
+    await expect.poll(() => requests).toBe(2);
+    await expect(page.getByText("Belum ada catatan diskusi")).toBeVisible();
+    respondToPoll([{ id: 9, user_id: 2, sender_role: "client", message: "Catatan baru dari klien" }]);
+    await expect(page.getByText("Catatan baru dari klien")).toBeVisible();
+    expect(await page.evaluate(() => window.discussionScrollCalls)).toBe(0);
+});
