@@ -37,6 +37,9 @@ class ClientQuotationTest extends TestCase
             'category' => 'Photography',
             'contact_number' => '08123456789',
             'address' => 'Bandung',
+            'bank_name' => 'Bank Demo',
+            'bank_account_number' => '12345678',
+            'bank_account_holder' => 'Pemilik Uji',
         ]);
 
         $this->package = VendorPackage::create([
@@ -93,7 +96,10 @@ class ClientQuotationTest extends TestCase
                 'terms_accepted' => true,
             ]);
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertJsonPath('event.vendor_assignments.0.vendor.business_name', 'Mitra Photography EO')
+            ->assertJsonMissingPath('event.vendor_assignments.0.vendor.slug')
+            ->assertJsonMissingPath('event.vendor_assignments.0.vendor.bank_account_number');
         $event->refresh();
         $assignment->refresh();
 
@@ -131,7 +137,10 @@ class ClientQuotationTest extends TestCase
                 'note' => 'Tolong sesuaikan durasi pemotretan jadi 1 hari',
             ]);
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertJsonPath('event.vendor_assignments.0.vendor.business_name', 'Mitra Photography EO')
+            ->assertJsonMissingPath('event.vendor_assignments.0.vendor.slug')
+            ->assertJsonMissingPath('event.vendor_assignments.0.vendor.bank_account_number');
         $event->refresh();
         $assignment->refresh();
 
@@ -219,7 +228,10 @@ class ClientQuotationTest extends TestCase
         $respAfter->assertOk()
             ->assertJsonPath('event.is_vendor_unmasked', true)
             ->assertJsonPath('event.vendor_assignments.0.vendor.business_name', 'Foto Megah')
-            ->assertJsonPath('event.vendor_assignments.0.vendor.contact_number', '08123456789');
+            ->assertJsonPath('event.vendor_assignments.0.vendor.contact_number', '08123456789')
+            ->assertJsonMissingPath('event.vendor_assignments.0.vendor.bank_name')
+            ->assertJsonMissingPath('event.vendor_assignments.0.vendor.bank_account_number')
+            ->assertJsonMissingPath('event.vendor_assignments.0.vendor.bank_account_holder');
     }
 
     public function test_quotation_total_agreed_price_and_payments_include_eo_fee(): void
@@ -267,5 +279,25 @@ class ClientQuotationTest extends TestCase
             'payment_type' => 'pelunasan',
             'nominal' => 24500000,
         ]);
+    }
+
+    public function test_invalid_quotation_transition_leaves_terms_and_assignment_unchanged(): void
+    {
+        $event = Event::factory()->clientReview()->create([
+            'client_id' => $this->client1->id,
+            'cancellation_request_status' => 'pending',
+        ]);
+        $assignment = EventVendorAssignment::factory()->accepted()->create([
+            'event_id' => $event->id,
+            'client_approval' => 'pending',
+        ]);
+
+        $this->actingAs($this->client1, 'sanctum')
+            ->postJson("/api/client/events/{$event->id}/approve-quotation", ['terms_accepted' => true])
+            ->assertUnprocessable();
+
+        $this->assertNull($event->fresh()->terms_accepted_at);
+        $this->assertSame('pending', $assignment->fresh()->client_approval);
+        $this->assertFalse($event->payments()->exists());
     }
 }
