@@ -27,6 +27,8 @@ class VendorCatalogResource extends JsonResource
             'category' => $category !== '' ? $category : null,
             'address' => $this->address,
             'image_url' => $this->image_url,
+            'average_rating' => $this->average_rating,
+            'review_count' => $this->review_count,
             'packages_count' => (int) ($this->packages_count ?? 0),
             'attached_packages_count' => $attachedCount,
             'is_attached' => $attachedCount > 0,

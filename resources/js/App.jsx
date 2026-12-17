@@ -33,6 +33,7 @@ import ProgressApprovalPage from './pages/admin/ProgressApprovalPage';
 import VerifyEmailNotice from "./pages/auth/VerifyEmailNotice";
 import ProfileSettingsPage from "./pages/profile/ProfileSettingsPage";
 import NotFoundPage from "./pages/error/NotFoundPage";
+import { ReviewInboxPage, VendorHistoryPage, EventHistoryPage, CashSummaryPage, VendorApprovalPage } from "./pages/OperationsPages";
 import LandingPage from "@/pages/LandingPage";
 
 const queryClient = new QueryClient();
@@ -55,6 +56,8 @@ export default function App() {
                         <Route path="/register/vendor" element={<VendorRegister />} />
                         <Route path="/vendor/register" element={<VendorRegister />} />
 
+                        <Route path="/vendor/approval-status" element={<ProtectedRoute allowedRoles={["vendor"]} requireVendorApproval={false}><VendorApprovalPage /></ProtectedRoute>} />
+
                         {/* Template Layout Terpusat: Sidebar Dinamis & Header */}
                         <Route
                             element={
@@ -63,6 +66,13 @@ export default function App() {
                                 </ProtectedRoute>
                             }
                         >
+                            <Route path="/admin/event-history" element={<ProtectedRoute allowedRoles={["eo"]}><EventHistoryPage /></ProtectedRoute>} />
+                            <Route path="/admin/cash-summary" element={<ProtectedRoute allowedRoles={["eo"]}><CashSummaryPage /></ProtectedRoute>} />
+                            <Route path="/admin/reviews" element={<ProtectedRoute allowedRoles={["eo"]}><ReviewInboxPage /></ProtectedRoute>} />
+                            <Route path="/vendor/job-history" element={<ProtectedRoute allowedRoles={["vendor"]}><VendorHistoryPage /></ProtectedRoute>} />
+                            <Route path="/vendor/reviews" element={<ProtectedRoute allowedRoles={["vendor"]}><ReviewInboxPage /></ProtectedRoute>} />
+                            <Route path="/client/reviews" element={<ProtectedRoute allowedRoles={["client"]}><ReviewInboxPage /></ProtectedRoute>} />
+
                             {/* Rute Admin (EO) */}
                             <Route
                                 path="/admin/orders"

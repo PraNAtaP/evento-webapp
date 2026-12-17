@@ -11,6 +11,26 @@ use Illuminate\Http\Request;
 
 class ReviewController extends Controller
 {
+    public function inbox(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $reviews = Review::query()->with([
+            'event:id,event_name,event_date',
+            'vendor:id,business_name',
+            'client:id,name',
+        ]);
+
+        match ($user->role) {
+            'client' => $reviews->where('client_id', $user->id),
+            'vendor' => $reviews->where('reviewee_type', 'vendor')
+                ->where('vendor_id', $user->vendor?->id ?? abort(404, 'Profil vendor tidak ditemukan.')),
+            'eo' => $reviews->where('reviewee_type', 'eo'),
+            default => abort(403),
+        };
+
+        return response()->json($reviews->latest()->orderByDesc('id')->paginate(15));
+    }
+
     /**
      * Mengambil daftar ulasan pada suatu event tertentu.
      */

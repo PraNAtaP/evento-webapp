@@ -215,6 +215,11 @@ function VendorStep({ eventId, active, onSelect }) {
                                                 {orDash(vendor.address)}
                                             </span>
                                             <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                                                <span className="font-semibold text-amber-800">
+                                                    {vendor.review_count > 0
+                                                        ? `★ ${vendor.average_rating}/5 (${vendor.review_count} ulasan)`
+                                                        : "Belum ada ulasan"}
+                                                </span>
                                                 <span className={hasPackages ? "text-slate-600" : "text-slate-400"}>
                                                     {hasPackages ? `${vendor.packages_count} paket` : "Belum ada paket"}
                                                 </span>

@@ -27,7 +27,9 @@ class VendorController extends Controller
         $query = Vendor::query()
             ->catalogActive()
             ->with('user:id,email')
+            ->withAvg('reviews', 'rating')
             ->withCount([
+                'reviews',
                 'packages as packages_count' => fn ($q) => $q->where('is_active', true),
             ]);
 

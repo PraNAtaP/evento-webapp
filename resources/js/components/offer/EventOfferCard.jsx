@@ -134,7 +134,7 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
                             vendor.image_url,
                         ].filter(Boolean);
 
-                        const avgRating = vendor.average_rating || 5.0;
+                        const avgRating = vendor.average_rating ?? 0;
                         const reviewCount = vendor.review_count || vendor.reviews?.length || 0;
                         const firstReview = vendor.reviews?.[0] || null;
 
@@ -444,7 +444,7 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
                                 <div className="flex items-center gap-1.5 mt-0.5">
                                     <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
                                     <span className="text-xs font-black text-amber-900">
-                                        {selectedVendorReviews.average_rating || 5}
+                                        {selectedVendorReviews.average_rating || "Belum ada rating"}
                                     </span>
                                     <span className="text-xs text-[#738075]">
                                         ({selectedVendorReviews.review_count || selectedVendorReviews.reviews?.length || 0} Ulasan Klien)
