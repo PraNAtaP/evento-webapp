@@ -188,7 +188,20 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-[#738075]">Paket Dipesan:</span>
-                                        <span className="font-medium text-[#2F3931]">{invoiceData.assignment.package_name}</span>
+                                        <span className="font-medium text-[#2F3931]">
+                                            {invoiceData.assignment.package_name}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-[#738075]">Jumlah Paket:</span>
+                                        <span className="font-semibold text-[#2F3931]">
+                                            {Math.max(1, Number(invoiceData.assignment.quantity || 1))}&times;
+                                            {Number(invoiceData.assignment.quantity || 1) > 1 && invoiceData.assignment.unit_price != null && (
+                                                <span className="text-[#738075] font-normal ml-1">
+                                                    ({Math.max(1, Number(invoiceData.assignment.quantity || 1))} &times; {formatRupiah(invoiceData.assignment.unit_price)})
+                                                </span>
+                                            )}
+                                        </span>
                                     </div>
                                     <div className="pt-2 border-t border-[#E8E2D7] flex justify-between items-baseline">
                                         <span className="font-bold text-[#2F3931]">Total Honorarium Vendor:</span>

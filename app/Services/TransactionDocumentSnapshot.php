@@ -20,19 +20,28 @@ class TransactionDocumentSnapshot
         $eoFee = (float) ($event->eo_fee ?? 0);
         $totalAgreed = (float) ($event->agreed_price ?? ($vendorsSubtotal + $eoFee));
 
-        $items = $event->vendorAssignments->map(fn ($assignment) => [
-            'category' => ucfirst($assignment->vendor->category ?? 'Layanan'),
-            'vendor_name' => $assignment->vendor->business_name ?? 'Mitra Vendor',
-            'package_name' => $assignment->package_name ?? 'Paket Layanan',
-            'price' => (float) $assignment->locked_price,
-            'is_eo_fee' => false,
-        ])->values()->all();
+        $items = $event->vendorAssignments->map(function ($assignment): array {
+            $quantity = max(1, (int) ($assignment->quantity ?? 1));
+            $unitPrice = (float) ($assignment->package_price ?? ($quantity > 0 ? ((float) $assignment->locked_price / $quantity) : $assignment->locked_price));
+
+            return [
+                'category' => ucfirst($assignment->vendor->category ?? 'Layanan'),
+                'vendor_name' => $assignment->vendor->business_name ?? 'Mitra Vendor',
+                'package_name' => $assignment->package_name ?? 'Paket Layanan',
+                'quantity' => $quantity,
+                'unit_price' => round($unitPrice, 2),
+                'price' => (float) $assignment->locked_price,
+                'is_eo_fee' => false,
+            ];
+        })->values()->all();
 
         if ($eoFee > 0) {
             $items[] = [
                 'category' => 'Jasa Event Organizer',
                 'vendor_name' => config('app.name', 'EVENTO').' Event Management',
                 'package_name' => 'Biaya Jasa Pengelolaan & Koordinasi Acara (EO)',
+                'quantity' => 1,
+                'unit_price' => $eoFee,
                 'price' => $eoFee,
                 'is_eo_fee' => true,
             ];

@@ -157,19 +157,29 @@ export default function SendQuotationModal({ event, onClose, onSent }) {
                             Ringkasan Vendor ({activeVendors.length})
                         </p>
                         <ul className="divide-y divide-[#E8E2D7] rounded-xl border border-[#E8E2D7] bg-[#FAF6F0]/60 px-3 py-1 text-xs">
-                            {activeVendors.map((row) => (
-                                <li key={row.id} className="py-2 flex items-center justify-between gap-2">
-                                    <div className="min-w-0">
-                                        <p className="font-semibold text-[#2F3931] truncate">{row.business_name}</p>
-                                        <p className="text-[11px] text-[#738075] truncate">
-                                            {formatVendorCategory(row.category)} &bull; {orDash(row.package_name)}
-                                        </p>
-                                    </div>
-                                    <span className="shrink-0 font-semibold text-[#2F3931]">
-                                        {formatRupiah(row.price)}
-                                    </span>
-                                </li>
-                            ))}
+                            {activeVendors.map((row) => {
+                                const qty = Math.max(1, Number(row.quantity || 1));
+                                return (
+                                    <li key={row.id} className="py-2 flex items-center justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <p className="font-semibold text-[#2F3931] truncate">{row.business_name}</p>
+                                            <p className="text-[11px] text-[#738075] truncate">
+                                                {formatVendorCategory(row.category)} &bull; {qty > 1 ? `${qty}× ` : ""}{orDash(row.package_name)}
+                                            </p>
+                                        </div>
+                                        <div className="shrink-0 text-right">
+                                            <span className="font-semibold text-[#2F3931] block">
+                                                {formatRupiah(row.price)}
+                                            </span>
+                                            {qty > 1 && row.package_price != null && (
+                                                <span className="text-[10px] text-[#738075]">
+                                                    {qty} &times; {formatRupiah(row.package_price)}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
 

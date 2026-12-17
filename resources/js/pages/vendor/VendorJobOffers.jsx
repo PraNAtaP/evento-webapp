@@ -500,11 +500,17 @@ export default function VendorJobOffers() {
                                                 <div className="sm:text-right bg-[#FAF6F0] p-2.5 rounded-xl border border-[#E8E2D7] shrink-0">
                                                     <span className="text-[10px] text-[#738075] font-semibold block">Paket Ditugaskan:</span>
                                                     <p className="text-xs font-bold text-[#2F3931]">
+                                                        {Number(job.quantity || 1) > 1 ? `${Number(job.quantity)}× ` : ""}
                                                         {job.package?.package_name || "Paket Khusus"}
                                                     </p>
                                                     {(job.vendor_fee ?? job.package?.price) != null && (
                                                         <span className="text-xs font-black text-[#1D4A54] block mt-0.5">
                                                             {formatRupiah(job.vendor_fee ?? job.package?.price)}
+                                                        </span>
+                                                    )}
+                                                    {Number(job.quantity || 1) > 1 && job.package?.price != null && (
+                                                        <span className="text-[10px] text-[#738075] block">
+                                                            ({Number(job.quantity)} &times; {formatRupiah(job.package.price)})
                                                         </span>
                                                     )}
                                                 </div>
@@ -595,7 +601,7 @@ export default function VendorJobOffers() {
                                                         {job.event?.event_name || "Nama acara tidak tersedia"}
                                                     </h3>
                                                     <p className="text-xs text-[#738075] mt-0.5">
-                                                        Paket: <strong className="text-[#2F3931]">{job.package?.package_name || "Paket Khusus"}</strong>
+                                                        Paket: <strong className="text-[#2F3931]">{Number(job.quantity || 1) > 1 ? `${Number(job.quantity)}× ` : ""}{job.package?.package_name || "Paket Khusus"}</strong>
                                                     </p>
                                                 </div>
 
