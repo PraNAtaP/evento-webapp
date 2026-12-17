@@ -279,4 +279,69 @@ class CancellationRequestTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_eo_cannot_cancel_done_or_rejected_event_and_cancel_syncs_pending_cancellation_request(): void
+    {
+        Mail::fake();
+
+        $doneEvent = Event::factory()->done()->create([
+            'client_id' => $this->client->id,
+        ]);
+        $rejectedEvent = Event::factory()->create([
+            'client_id' => $this->client->id,
+            'kanban_status' => 'rejected',
+        ]);
+
+        // Event done dan rejected tidak boleh dibatalkan oleh EO
+        $this->actingAs($this->eo, 'sanctum')
+            ->postJson("/api/events/{$doneEvent->id}/cancel", [
+                'reason' => 'Mencoba membatalkan acara yang sudah selesai.',
+            ])
+            ->assertUnprocessable();
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->postJson("/api/events/{$rejectedEvent->id}/cancel", [
+                'reason' => 'Mencoba membatalkan acara yang sudah ditolak.',
+            ])
+            ->assertUnprocessable();
+
+        $this->assertSame('done', $doneEvent->fresh()->kanban_status);
+        $this->assertSame('rejected', $rejectedEvent->fresh()->kanban_status);
+
+        // Event dengan permintaan pembatalan pending harus tersinkron setelah dibatalkan EO
+        $pendingCancelEvent = Event::factory()->create([
+            'client_id' => $this->client->id,
+            'kanban_status' => 'on_progress',
+            'cancellation_request_status' => 'pending',
+            'cancellation_request_reason' => 'Klien berhalangan hadir.',
+            'cancellation_requested_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->postJson("/api/events/{$pendingCancelEvent->id}/cancel", [
+                'reason' => 'EO membatalkan langsung lewat Board Inspector.',
+            ])
+            ->assertOk();
+
+        $pendingCancelEvent->refresh();
+        $this->assertSame('cancelled', $pendingCancelEvent->kanban_status);
+        $this->assertSame('approved', $pendingCancelEvent->cancellation_request_status);
+        $this->assertNotNull($pendingCancelEvent->cancellation_reviewed_at);
+
+        // Tidak lagi muncul di daftar permintaan pembatalan maupun orders?status=cancellation_requests
+        $this->actingAs($this->eo, 'sanctum')
+            ->getJson('/api/admin/cancellation-requests')
+            ->assertOk()
+            ->assertJsonCount(0, 'events');
+
+        $this->actingAs($this->eo, 'sanctum')
+            ->getJson('/api/admin/orders?status=cancellation_requests')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Tidak dapat di-approve ulang
+        $this->actingAs($this->eo, 'sanctum')
+            ->patchJson("/api/admin/cancellation-requests/{$pendingCancelEvent->id}/approve")
+            ->assertUnprocessable();
+    }
 }

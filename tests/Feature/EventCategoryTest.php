@@ -336,6 +336,8 @@ class EventCategoryTest extends TestCase
                 'guest_count' => 500,
                 'budget' => 100000000,
                 'has_own_venue' => false,
+                'preferred_province' => 'DKI Jakarta',
+                'preferred_city' => 'Kota Jakarta Selatan',
                 'event_date' => $validDate,
             ]);
 
@@ -376,5 +378,39 @@ class EventCategoryTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['category'])
             ->assertJsonPath('errors.category.0', 'Kategori acara yang dipilih sedang tidak aktif.');
+    }
+
+    /**
+     * Mengubah nama kategori yang mengganti slug harus menyinkronkan events.category
+     * dan tetap menjaga proteksi hapus kategori yang sudah dipakai.
+     */
+    public function test_updating_category_name_syncs_slug_to_existing_events_and_keeps_delete_protection(): void
+    {
+        $eo = User::factory()->eo()->create();
+        $category = EventCategory::factory()->create([
+            'name' => 'Gala Dinner',
+            'slug' => 'gala-dinner',
+            'min_booking_days' => 20,
+        ]);
+
+        $event = Event::factory()->create([
+            'category' => 'gala-dinner',
+        ]);
+
+        $this->actingAs($eo, 'sanctum')
+            ->putJson("/api/admin/event-categories/{$category->id}", [
+                'name' => 'Gala Dinner Eksklusif',
+                'min_booking_days' => 25,
+                'is_active' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('category.slug', 'gala-dinner-eksklusif');
+
+        $this->assertSame('gala-dinner-eksklusif', $event->fresh()->category);
+
+        // Kategori tetap tidak boleh dihapus karena masih digunakan oleh acara tersimpan
+        $this->actingAs($eo, 'sanctum')
+            ->deleteJson("/api/admin/event-categories/{$category->id}")
+            ->assertUnprocessable();
     }
 }

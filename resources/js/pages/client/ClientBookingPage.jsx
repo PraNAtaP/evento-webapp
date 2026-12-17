@@ -42,8 +42,40 @@ export default function ClientBookingPage() {
         return date;
     };
 
+    const activeCategoryObj = dbCategories.find(
+        (c) => c.slug === category || c.name.toLowerCase() === category.toLowerCase()
+    );
+    const activeMinDays = activeCategoryObj
+        ? activeCategoryObj.min_booking_days
+        : { wedding: 60, seminar: 30, birthday: 14 }[category] || 1;
+    const activeCategoryLabel = activeCategoryObj
+        ? activeCategoryObj.name
+        : category.charAt(0).toUpperCase() + category.slice(1);
+
     const minDate = getMinDateForCategory(category);
     const [selectedDate, setSelectedDate] = useState(() => getMinDateForCategory("wedding"));
+
+    // Sinkronkan kategori & selectedDate awal saat data kategori dinamis dari DB selesai dimuat
+    useEffect(() => {
+        if (dbCategories.length === 0) return;
+
+        const matched = dbCategories.find(
+            (c) => c.slug === category || c.name.toLowerCase() === category.toLowerCase()
+        );
+        const targetCategory = matched ? matched.slug : dbCategories[0].slug;
+        if (targetCategory !== category) {
+            setCategory(targetCategory);
+        }
+
+        const updatedMinDate = getMinDateForCategory(targetCategory);
+        setSelectedDate((prev) => {
+            const currentStart = Array.isArray(prev) ? prev[0] : prev;
+            if (!currentStart || currentStart < updatedMinDate) {
+                return isMultiDay ? [updatedMinDate, updatedMinDate] : updatedMinDate;
+            }
+            return prev;
+        });
+    }, [dbCategories]);
 
     // Jika kategori berubah dan selectedDate kurang dari batas H-min yang baru, sesuaikan selectedDate
     const handleCategoryChange = (newCat) => {
@@ -99,8 +131,10 @@ export default function ClientBookingPage() {
     });
 
     const handleBookingSuccess = () => {
-        // Refresh data tanggal terisi secara realtime di kalender
+        // Refresh data tanggal terisi & daftar acara klien secara realtime
         queryClient.invalidateQueries({ queryKey: ["booked-dates"] });
+        queryClient.invalidateQueries({ queryKey: ["client-events"] });
+        queryClient.invalidateQueries({ queryKey: ["client-events-list"] });
     };
 
     return (
@@ -134,6 +168,8 @@ export default function ClientBookingPage() {
                         bookedDates={bookedDates}
                         selectRange={isMultiDay}
                         category={category}
+                        categoryLabel={activeCategoryLabel}
+                        minDays={activeMinDays}
                         eoPhone={eoContact?.phone}
                         onEmergencyBookingNotice={handleEmergencyNoticeTrigger}
                     />

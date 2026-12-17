@@ -9,6 +9,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\Rule;
 
 class StoreEoManualBookingRequest extends FormRequest
 {
@@ -73,13 +74,19 @@ class StoreEoManualBookingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'client_id' => ['nullable', 'integer', 'exists:users,id'],
+            'client_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->where('role', 'client')
+                    ->whereNull('deleted_at'),
+            ],
             'manual_client_name' => ['required_without:client_id', 'nullable', 'string', 'max:120'],
             'manual_client_contact' => ['nullable', 'string', 'max:100'],
             'event_name' => ['required', 'string', 'max:150'],
             'category' => ['required', 'string', 'max:100'],
             'guest_count' => ['required', 'integer', 'min:1'],
-            'budget' => ['required', 'numeric', 'min:0'],
+            'budget' => ['required', 'numeric', 'gt:0'],
             'has_own_venue' => ['required', 'boolean'],
             'venue' => ['nullable', 'string', 'max:255', 'required_if:has_own_venue,true'],
             'lat' => ['required_if:has_own_venue,true', 'nullable', 'numeric', 'between:-90,90'],
@@ -172,7 +179,7 @@ class StoreEoManualBookingRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'client_id.exists' => 'Akun klien yang dipilih tidak ditemukan.',
+            'client_id.exists' => 'Akun klien yang dipilih tidak valid atau sudah tidak aktif.',
             'manual_client_name.required_without' => 'Nama klien/pemesan wajib diisi jika tidak memilih akun klien terdaftar.',
             'event_name.required' => 'Nama acara wajib diisi.',
             'category.required' => 'Kategori acara wajib dipilih.',
@@ -180,6 +187,7 @@ class StoreEoManualBookingRequest extends FormRequest
             'guest_count.min' => 'Jumlah tamu minimal 1 orang.',
             'budget.required' => 'Anggaran wajib diisi.',
             'budget.numeric' => 'Anggaran harus berupa angka.',
+            'budget.gt' => 'Anggaran acara harus lebih dari Rp 0.',
             'venue.required_if' => 'Nama atau alamat venue wajib diisi jika lokasi sudah tersedia.',
             'lat.required_if' => 'Pilih titik lokasi venue di peta.',
             'lng.required_if' => 'Pilih titik lokasi venue di peta.',
