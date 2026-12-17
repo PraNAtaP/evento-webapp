@@ -1253,7 +1253,7 @@ export default function ClientBookedEventsPage() {
                             </div>
 
                             {/* Section 4: Rating & Ulasan Bintang (Hanya tampil jika acara Selesai) */}
-                            {(activeEvent.kanban_status === "completed" || activeEvent.completed_at) && (
+                            {activeEvent.kanban_status === "done" && (
                                 <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-2xl border border-amber-200 p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fadeIn">
                                     <div className="flex items-center gap-3.5">
                                         <div className="w-11 h-11 rounded-2xl bg-amber-100 border border-amber-300 text-amber-700 flex items-center justify-center shrink-0">

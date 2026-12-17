@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Event;
+use App\Models\EventVendorAssignment;
 use App\Models\User;
+use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -57,5 +59,24 @@ class EventDiscussionFeatureTest extends TestCase
 
         $response = $this->actingAs($otherClient)->getJson("/api/events/{$event->id}/discussions");
         $response->assertStatus(403);
+    }
+
+    public function test_approved_vendor_with_accepted_assignment_can_access_discussion(): void
+    {
+        $account = User::factory()->vendor()->create();
+        $vendor = Vendor::factory()->for($account)->create(['status' => Vendor::STATUS_APPROVED]);
+        $event = Event::factory()->onProgress()->create();
+        $assignment = EventVendorAssignment::factory()->accepted()->create([
+            'event_id' => $event->id,
+            'vendor_id' => $vendor->id,
+        ]);
+
+        $url = "/api/events/{$event->id}/discussions";
+        $this->actingAs($account, 'sanctum')->getJson($url)->assertOk();
+
+        foreach (['pending', 'rejected', 'cancelled'] as $status) {
+            $assignment->update(['eo_offer_status' => $status]);
+            $this->getJson($url)->assertForbidden();
+        }
     }
 }

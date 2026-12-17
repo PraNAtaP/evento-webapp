@@ -1,26 +1,18 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import api from "../api/axios";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+    const queryClient = useQueryClient();
     const [user, setUser] = useState(null);
     const [token, setToken] = useState(() => localStorage.getItem("auth_token"));
-    const [isLoading, setIsLoading] = useState(() => {
-        const urlToken = new URLSearchParams(window.location.search).get("token");
-        return Boolean(urlToken || localStorage.getItem("auth_token"));
-    });
+    const [isLoading, setIsLoading] = useState(() => Boolean(localStorage.getItem("auth_token")));
 
     useEffect(() => {
         const initAuth = async () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const tokenFromUrl = urlParams.get("token");
-            if (tokenFromUrl) {
-                localStorage.setItem("auth_token", tokenFromUrl);
-                localStorage.setItem("email_verified", "true");
-            }
-
-            const savedToken = tokenFromUrl || localStorage.getItem("auth_token");
+            const savedToken = localStorage.getItem("auth_token");
             if (!savedToken) {
                 setIsLoading(false);
                 return;
@@ -45,6 +37,7 @@ export function AuthProvider({ children }) {
 
     const setAuthSession = (newToken, newUser) => {
         if (newToken) {
+            queryClient.clear();
             localStorage.setItem("auth_token", newToken);
             setToken(newToken);
         }
@@ -53,7 +46,7 @@ export function AuthProvider({ children }) {
         }
     };
 
-    const refreshUser = async () => {
+    const refreshUser = useCallback(async () => {
         try {
             const response = await api.get("/user");
             if (response.data?.user) {
@@ -64,15 +57,13 @@ export function AuthProvider({ children }) {
             console.error("Gagal refresh user:", error);
         }
         return null;
-    };
+    }, []);
 
     const login = async (email, password) => {
         const response = await api.post("/login", { email, password });
         const { token: newToken, user: newUser } = response.data;
 
-        localStorage.setItem("auth_token", newToken);
-        setToken(newToken);
-        setUser(newUser);
+        setAuthSession(newToken, newUser);
 
         return newUser;
     };
@@ -83,6 +74,7 @@ export function AuthProvider({ children }) {
         } catch (error) {
             console.error("Logout API error:", error);
         } finally {
+            queryClient.clear();
             localStorage.removeItem("auth_token");
             setToken(null);
             setUser(null);

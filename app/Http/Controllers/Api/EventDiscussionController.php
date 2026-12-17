@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Event;
+use App\Models\Vendor;
 use App\Services\AdminNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,8 +26,12 @@ class EventDiscussionController extends Controller
             return true;
         }
 
-        if ($user->isVendor() && $user->vendor) {
-            return $event->vendorAssignments()->where('vendor_id', $user->vendor->id)->exists();
+        if ($user->isVendor() && $user->vendor?->status === Vendor::STATUS_APPROVED
+            && ! in_array($event->kanban_status, ['cancelled', 'rejected'], true)) {
+            return $event->vendorAssignments()
+                ->where('vendor_id', $user->vendor->id)
+                ->where('eo_offer_status', 'accepted')
+                ->exists();
         }
 
         return false;
