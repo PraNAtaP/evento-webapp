@@ -112,6 +112,15 @@ class BookingController extends Controller
         $validated = $request->validated();
         $isMultiDay = (bool) ($validated['is_multi_day'] ?? false);
 
+        $hasOwnVenue = (bool) $validated['has_own_venue'];
+        $venueValue = $hasOwnVenue
+            ? ($validated['venue'] ?? null)
+            : sprintf(
+                'Preferensi Area: %s, %s',
+                trim((string) $validated['preferred_city']),
+                trim((string) $validated['preferred_province'])
+            );
+
         try {
             $event = Event::create([
                 'client_id' => $request->user()->id,
@@ -119,10 +128,10 @@ class BookingController extends Controller
                 'category' => $validated['category'],
                 'guest_count' => $validated['guest_count'],
                 'budget' => $validated['budget'],
-                'has_own_venue' => (bool) $validated['has_own_venue'],
-                'venue' => $validated['has_own_venue'] ? ($validated['venue'] ?? null) : null,
-                'lat' => $validated['has_own_venue'] ? ($validated['lat'] ?? null) : null,
-                'lng' => $validated['has_own_venue'] ? ($validated['lng'] ?? null) : null,
+                'has_own_venue' => $hasOwnVenue,
+                'venue' => $venueValue,
+                'lat' => $hasOwnVenue ? ($validated['lat'] ?? null) : null,
+                'lng' => $hasOwnVenue ? ($validated['lng'] ?? null) : null,
                 'event_date' => $validated['event_date'],
                 'is_multi_day' => $isMultiDay,
                 'end_date' => $isMultiDay ? ($validated['end_date'] ?? null) : null,
