@@ -345,6 +345,7 @@ export default function VendorDashboard() {
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#CFD8C4] text-[#33422A]">
+                                                        {Number(job.quantity || 1) > 1 ? `${Number(job.quantity)}× ` : ""}
                                                         {job.package?.package_name || "Paket Jasa"}
                                                     </span>
                                                     <span className="text-[11px] text-[#738075] flex items-center gap-1">
@@ -440,7 +441,7 @@ export default function VendorDashboard() {
                                                         {job.event?.name}
                                                     </h3>
                                                     <p className="text-xs text-[#738075] mt-0.5">
-                                                        Paket: <strong>{job.package?.package_name}</strong> • Honor:{" "}
+                                                        Paket: <strong>{Number(job.quantity || 1) > 1 ? `${Number(job.quantity)}× ` : ""}{job.package?.package_name}</strong> • Honor:{" "}
                                                         <strong>{formatRupiah(job.vendor_fee || job.package?.price || job.locked_price)}</strong>
                                                     </p>
                                                     <p className="text-[11px] text-[#556056] mt-1 flex items-center gap-1">

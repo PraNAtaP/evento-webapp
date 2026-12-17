@@ -40,14 +40,16 @@ class EventVendorController extends Controller
                 $this->ensureVendorsManageable($lockedEvent);
 
                 $package = VendorPackage::query()->findOrFail($request->validated('package_id'));
+                $quantity = (int) ($request->validated('quantity') ?? 1);
 
                 return $lockedEvent->vendorAssignments()->create([
-                    // vendor_id dan locked_price diturunkan langsung dari paket vendor, tidak dapat diubah EO
+                    // vendor_id dan locked_price diturunkan langsung dari tarif paket vendor × quantity
                     'vendor_id' => $package->vendor_id,
                     'package_id' => $package->id,
                     'package_name' => $package->package_name,
                     'package_price' => $package->price,
-                    'locked_price' => $package->price,
+                    'quantity' => $quantity,
+                    'locked_price' => round((float) $package->price * $quantity, 2),
                     'notes' => $request->validated('notes'),
                 ]);
             });
@@ -64,7 +66,7 @@ class EventVendorController extends Controller
             try {
                 Mail::to($vendorUserEmail)->send(new VendorJobOfferMail($assignment, $assignment->vendor, $event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email VendorJobOfferMail ke {$vendorUserEmail}: " . $e->getMessage());
+                Log::warning("Gagal mengirim email VendorJobOfferMail ke {$vendorUserEmail}: ".$e->getMessage());
             }
         }
 
@@ -138,7 +140,7 @@ class EventVendorController extends Controller
             try {
                 Mail::to($clientEmail)->send(new QuotationSentMail($event));
             } catch (\Throwable $e) {
-                Log::warning("Gagal mengirim email QuotationSentMail ke {$clientEmail}: " . $e->getMessage());
+                Log::warning("Gagal mengirim email QuotationSentMail ke {$clientEmail}: ".$e->getMessage());
             }
         }
 
@@ -153,7 +155,7 @@ class EventVendorController extends Controller
      */
     private function ensureVendorsManageable(Event $event): void
     {
-        if (!$event->canManageVendors()) {
+        if (! $event->canManageVendors()) {
             throw ValidationException::withMessages([
                 'event' => ['Vendor hanya dapat diubah saat acara berada di tahap Penyusunan Penawaran.'],
             ]);

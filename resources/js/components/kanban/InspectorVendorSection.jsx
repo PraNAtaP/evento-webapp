@@ -19,7 +19,9 @@ function VendorRow({ row, canManage, isConfirming, isRemoving, error, onAskRemov
     const statusMeta = getOfferStatusMeta(row.offer_status);
     const isRejected = row.offer_status === "rejected";
     const isAccepted = row.offer_status === "accepted";
-    const negotiated = isNegotiatedPrice(row.price, row.package_price);
+    const quantity = Math.max(1, Number(row.quantity || 1));
+    const expectedTotal = row.package_price != null ? Number(row.package_price) * quantity : null;
+    const negotiated = isNegotiatedPrice(row.price, expectedTotal);
     const isPayoutPending = isAccepted && row.payout_status !== "paid";
 
     return (
@@ -33,7 +35,14 @@ function VendorRow({ row, canManage, isConfirming, isRemoving, error, onAskRemov
                         {formatVendorCategory(row.category)}
                     </p>
                     <p className="text-sm font-bold text-[#2F3931] break-words">{orDash(row.business_name)}</p>
-                    <p className="text-xs text-[#738075] break-words">{orDash(row.package_name)}</p>
+                    <p className="text-xs text-[#738075] break-words flex items-center gap-1.5 flex-wrap">
+                        <span>{orDash(row.package_name)}</span>
+                        {quantity > 1 && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#DAEBE3] text-[#224436] border border-[#BCD4C9] text-[10px] font-extrabold">
+                                {quantity}&times;
+                            </span>
+                        )}
+                    </p>
                 </div>
                 {statusMeta && (
                     <span
@@ -50,9 +59,14 @@ function VendorRow({ row, canManage, isConfirming, isRemoving, error, onAskRemov
                 >
                     {formatRupiah(row.price)}
                 </span>
+                {quantity > 1 && row.package_price != null && (
+                    <span className="text-[11px] text-[#738075]">
+                        ({quantity} &times; {formatRupiah(row.package_price)})
+                    </span>
+                )}
                 {negotiated && (
                     <span className="text-[11px] text-[#738075]">
-                        <span className="line-through">{formatRupiah(row.package_price)}</span> harga paket
+                        <span className="line-through">{formatRupiah(expectedTotal)}</span> harga paket
                     </span>
                 )}
             </div>
