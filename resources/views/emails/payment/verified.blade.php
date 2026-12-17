@@ -58,7 +58,7 @@
                                 <tr>
                                     <td style="padding: 6px 0; font-size: 12px; color: #738075;">Jumlah Pembayaran:</td>
                                     <td style="padding: 6px 0; font-size: 15px; font-weight: 800; color: #2A4022;">
-                                        Rp {{ number_format($payment->amount, 0, ',', '.') }}
+                                        Rp {{ number_format($payment->nominal, 0, ',', '.') }}
                                     </td>
                                 </tr>
                                 <tr>

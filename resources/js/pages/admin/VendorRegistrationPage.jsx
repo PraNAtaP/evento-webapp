@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import {
     Check,
     Info,
@@ -18,13 +19,15 @@ import api from "../../api/axios";
 
 export default function VendorRegistrationPage() {
     const queryClient = useQueryClient();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const selectedVendorId = searchParams.get("vendor");
+    const closeVendorDetail = () => setSearchParams({}, { replace: true });
 
     // Filter & Search state
     const [searchTerm, setSearchTerm] = useState("");
     const [filterStatus, setFilterStatus] = useState("all"); // 'all', 'pending', 'approved', 'rejected'
 
     // Modal States
-    const [selectedVendorForDetail, setSelectedVendorForDetail] = useState(null);
     const [vendorToApprove, setVendorToApprove] = useState(null);
     const [vendorToReject, setVendorToReject] = useState(null);
     const [rejectionReason, setRejectionReason] = useState("");
@@ -59,6 +62,15 @@ export default function VendorRegistrationPage() {
     const vendors = responseData?.data || [];
     const summary = responseData?.summary || { total: 0, pending: 0, approved: 0, rejected: 0 };
 
+    const { data: selectedVendorForDetail, isError: vendorDetailError } = useQuery({
+        queryKey: ["admin-vendor-detail", selectedVendorId],
+        queryFn: async ({ signal }) => {
+            const res = await api.get(`/admin/vendors/${selectedVendorId}`, { signal });
+            return res.data.data;
+        },
+        enabled: Boolean(selectedVendorId),
+    });
+
     // 2. Mutation: Approve Vendor
     const approveMutation = useMutation({
         mutationFn: async (vendorId) => {
@@ -67,6 +79,7 @@ export default function VendorRegistrationPage() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries(["admin-vendors"]);
+            queryClient.invalidateQueries({ queryKey: ["admin-vendor-detail"] });
             setVendorToApprove(null);
             const toastType = data.email_sent === false ? "error" : "success";
             showToast(data.message || "Vendor berhasil disetujui!", toastType);
@@ -86,6 +99,7 @@ export default function VendorRegistrationPage() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries(["admin-vendors"]);
+            queryClient.invalidateQueries({ queryKey: ["admin-vendor-detail"] });
             setVendorToReject(null);
             setRejectionReason("");
             setRejectError("");
@@ -441,7 +455,7 @@ export default function VendorRegistrationPage() {
                                                 {/* Button Detail */}
                                                 <button
                                                     type="button"
-                                                    onClick={() => setSelectedVendorForDetail(vendor)}
+                                                    onClick={() => setSearchParams({ vendor: vendor.id })}
                                                     className="px-2.5 py-1.5 bg-[#FAF6F0] hover:bg-white text-[#2F3931] border border-[#E8E2D7] rounded-lg text-xs font-bold transition shadow-2xs"
                                                 >
                                                     Detail
@@ -499,6 +513,11 @@ export default function VendorRegistrationPage() {
             {/* ========================================================= */}
             {/* MODAL 1: DETAIL VENDOR LENGKAP */}
             {/* ========================================================= */}
+            {selectedVendorId && !selectedVendorForDetail && (
+                <div role="status" className="mt-4 text-xs text-[#556056]">
+                    {vendorDetailError ? "Rincian vendor tidak dapat dimuat." : "Memuat rincian vendor…"}
+                </div>
+            )}
             {selectedVendorForDetail && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-fade-in">
                     <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-[#E8E2D7] shadow-xl relative max-h-[90vh] overflow-y-auto">
@@ -518,7 +537,7 @@ export default function VendorRegistrationPage() {
                                 </div>
                             </div>
                             <button
-                                onClick={() => setSelectedVendorForDetail(null)}
+                                onClick={closeVendorDetail}
                                 className="w-8 h-8 rounded-full bg-[#FAF6F0] flex items-center justify-center text-[#738075] hover:text-[#2F3931] border border-[#E8E2D7] cursor-pointer"
                             >
                                 <X className="w-4 h-4" />
@@ -658,7 +677,7 @@ export default function VendorRegistrationPage() {
                         {/* Modal Footer Actions */}
                         <div className="pt-4 border-t border-[#E8E2D7] flex items-center justify-end gap-2">
                             <button
-                                onClick={() => setSelectedVendorForDetail(null)}
+                                onClick={closeVendorDetail}
                                 className="px-4 py-2 bg-[#FAF6F0] hover:bg-white border border-[#E8E2D7] rounded-xl text-xs font-bold text-[#2F3931]"
                             >
                                 Tutup
@@ -667,7 +686,7 @@ export default function VendorRegistrationPage() {
                                 <button
                                     onClick={() => {
                                         setVendorToApprove(selectedVendorForDetail);
-                                        setSelectedVendorForDetail(null);
+                                        closeVendorDetail();
                                     }}
                                     disabled={!(selectedVendorForDetail.user?.email_verified_at || selectedVendorForDetail.user?.is_email_verified)}
                                     title={

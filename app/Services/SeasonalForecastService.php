@@ -14,8 +14,8 @@ class SeasonalForecastService
 
     private const DAILY_VARIABLES = ['temperature_2m_max', 'temperature_2m_min', 'precipitation_sum'];
 
-    /** Batas maksimal hari ke depan yang didukung (Open-Meteo seasonal ~9 bulan). */
-    public const MAX_DAYS_AHEAD = 270;
+    /** Batas maksimal hari ke depan yang didukung (Open-Meteo seasonal ~180 hari). */
+    public const MAX_DAYS_AHEAD = 180;
 
     private const CACHE_TTL_HOURS = 12;
 
@@ -27,14 +27,15 @@ class SeasonalForecastService
 
     /**
      * Ambang curah hujan bulanan (mm) dari tinggi ke rendah. Nilai >= ambang
-     * memakai kunci kategori di CATEGORIES; di bawah semua ambang = kemarau.
+     * memakai kunci kategori di CATEGORIES; di bawah semua ambang = rendah.
      *
      * @var array<string, int>
      */
     private const THRESHOLDS = [
-        'sangat_basah' => 300,
-        'basah' => 150,
-        'pancaroba' => 100,
+        'sangat_tinggi' => 500,
+        'tinggi' => 300,
+        'menengah' => 100,
+        'rendah' => 0,
     ];
 
     /**
@@ -43,9 +44,9 @@ class SeasonalForecastService
      * @var array<string, array{ikon: string, musim: string, saran: string, tips: list<string>}>
      */
     private const CATEGORIES = [
-        'sangat_basah' => [
+        'sangat_tinggi' => [
             'ikon' => '⛈️',
-            'musim' => 'Musim hujan (sangat basah)',
+            'musim' => 'Curah hujan sangat tinggi (cenderung sangat basah)',
             'saran' => 'Prioritaskan venue indoor atau gedung tertutup.',
             'tips' => [
                 'Hindari acara outdoor murni.',
@@ -53,9 +54,9 @@ class SeasonalForecastService
                 'Siapkan jalur tamu yang tidak becek.',
             ],
         ],
-        'basah' => [
+        'tinggi' => [
             'ikon' => '🌧️',
-            'musim' => 'Musim hujan / cenderung basah',
+            'musim' => 'Curah hujan tinggi (cenderung musim hujan)',
             'saran' => 'Pilih venue indoor, atau outdoor yang punya atap/tenda permanen.',
             'tips' => [
                 'Siapkan tenda cadangan.',
@@ -63,18 +64,18 @@ class SeasonalForecastService
                 'Pertimbangkan jadwal acara siang agar hujan sore tidak mengganggu.',
             ],
         ],
-        'pancaroba' => [
+        'menengah' => [
             'ikon' => '🌦️',
-            'musim' => 'Peralihan (pancaroba)',
+            'musim' => 'Curah hujan menengah (cuaca bisa berubah)',
             'saran' => 'Pilih venue semi-outdoor atau outdoor dengan rencana cadangan.',
             'tips' => [
                 'Cuaca bisa berubah cepat, siapkan tenda cadangan.',
                 'Pantau forecast jangka pendek saat H-14.',
             ],
         ],
-        'kemarau' => [
+        'rendah' => [
             'ikon' => '☀️',
-            'musim' => 'Musim kemarau / cenderung kering',
+            'musim' => 'Curah hujan rendah (cenderung kering)',
             'saran' => 'Venue outdoor relatif aman, tapi pilih yang teduh atau sejuk.',
             'tips' => [
                 'Cari area teduh, pepohonan, atau ventilasi bagus.',
@@ -117,7 +118,7 @@ class SeasonalForecastService
         }
 
         if ($daysAhead > self::MAX_DAYS_AHEAD) {
-            throw new InvalidArgumentException('Tanggal acara terlalu jauh. Perkiraan musim hanya tersedia sekitar 9 bulan ke depan.');
+            throw new InvalidArgumentException('Tanggal acara terlalu jauh. Perkiraan musim hanya tersedia sekitar 180 hari ke depan.');
         }
 
         $start = $eventDate->subDays($window);
@@ -150,7 +151,7 @@ class SeasonalForecastService
         $tempMin = $this->meanOf($daily['temperature_2m_min'] ?? []);
 
         if ($precipitation === null || $tempMax === null || $tempMin === null) {
-            throw new InvalidArgumentException('Data perkiraan musim belum tersedia untuk tanggal ini (Open-Meteo saat ini hanya mencakup hingga sekitar 6 bulan ke depan).');
+            throw new InvalidArgumentException('Data perkiraan musim belum tersedia untuk tanggal ini (Open-Meteo saat ini hanya mencakup sekitar 180 hari ke depan).');
         }
 
         $monthlyRain = round($precipitation * 30, 1);
@@ -185,7 +186,7 @@ class SeasonalForecastService
             }
         }
 
-        return 'kemarau';
+        return 'rendah';
     }
 
     /**
@@ -226,7 +227,7 @@ class SeasonalForecastService
         } catch (RequestException $e) {
             $reason = (string) $e->response?->json('reason');
             if (str_contains($reason, 'out of allowed range')) {
-                throw new InvalidArgumentException('Tanggal acara di luar rentang perkiraan Open-Meteo (saat ini hanya mencakup hingga sekitar 6-7 bulan ke depan).');
+                throw new InvalidArgumentException('Tanggal acara di luar rentang perkiraan Open-Meteo (saat ini hanya mencakup hingga sekitar 180 hari ke depan).');
             }
 
             throw $e;
