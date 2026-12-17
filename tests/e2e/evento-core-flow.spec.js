@@ -163,6 +163,36 @@ test.describe("EVENTO Platform - E2E Integration Testing", () => {
         expect(printRules).toBeTruthy();
     });
 
+    test("7b. Cetak voucher honor dari Kanban hanya menampilkan dokumen voucher", async ({ page }) => {
+        const eventName = "Pernikahan Akbar Raden & Ayu";
+        await page.goto("/login");
+        await page.locator("input[type='email']").fill("eo@evento.test");
+        await page.locator("input[type='password']").fill("testing@123$");
+        await page.getByRole("button", { name: /masuk/i }).click();
+        await expect(page).toHaveURL(/\/admin\/dashboard$/);
+
+        await page.goto("/admin/kanban");
+        const boardHeading = page.getByText("Papan Kanban Acara", { exact: true });
+        await expect(boardHeading).toBeVisible();
+        await page.locator('[draggable="true"]', { hasText: eventName }).first().click();
+        const inspector = page.getByRole("dialog", { name: eventName });
+        await inspector.getByRole("button", { name: "Lihat Voucher Kas" }).click();
+        const printButton = page.getByRole("button", { name: "Cetak Voucher" });
+        await expect(page.getByText("Pekerjaan Acara Terkait", { exact: true })).toBeVisible();
+        await page.evaluate(() => {
+            window.print = () => { document.body.dataset.printRequested = "true"; };
+        });
+        await printButton.click();
+        await expect(page.locator("body")).toHaveAttribute("data-print-requested", "true");
+
+        await page.emulateMedia({ media: "print" });
+        await expect(boardHeading).toBeHidden();
+        await expect(inspector).toBeHidden();
+        await expect(printButton).toBeHidden();
+        await expect(page.getByText("Pekerjaan Acara Terkait", { exact: true })).toBeVisible();
+        await expect(page.getByText("Bukti Penyaluran Dana EO ke Vendor Sah")).toBeVisible();
+    });
+
     test("8. Login Vendor Mitra, Portal Dashboard Vendor, Paket Layanan, dan Tawaran Pekerjaan", async ({ page }) => {
         const loginResponse = await page.request.post("/api/login", {
             data: {

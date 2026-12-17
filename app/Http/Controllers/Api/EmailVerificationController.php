@@ -31,7 +31,7 @@ class EmailVerificationController extends Controller
             return redirect('/login?verified=invalid');
         }
 
-        $user = User::findOrFail($id);
+        $user = User::whereNull('deleted_at')->findOrFail($id);
 
         if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
             if ($request->wantsJson()) {
@@ -52,10 +52,7 @@ class EmailVerificationController extends Controller
                 ]);
             }
 
-            $token = $user->createToken('auth_token')->plainTextToken;
-            $redirectPath = $user->role === 'vendor' ? '/vendor/dashboard' : '/client/dashboard';
-
-            return redirect("{$redirectPath}?verified=already&token={$token}");
+            return redirect('/login?verified=already');
         }
 
         if ($user->markEmailAsVerified()) {
@@ -69,10 +66,7 @@ class EmailVerificationController extends Controller
             ]);
         }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
-        $redirectPath = $user->role === 'vendor' ? '/vendor/dashboard' : '/client/dashboard';
-
-        return redirect("{$redirectPath}?verified=1&token={$token}");
+        return redirect('/login?verified=1');
     }
 
     /**
@@ -91,8 +85,10 @@ class EmailVerificationController extends Controller
                 'email.exists' => 'Akun dengan alamat email tersebut tidak ditemukan.',
             ]);
 
-            $user = User::where('email', $validated['email'])->first();
+            $user = User::whereNull('deleted_at')->where('email', $validated['email'])->firstOrFail();
         }
+
+        abort_if($user->deleted_at !== null, 404);
 
         if ($user->hasVerifiedEmail()) {
             return response()->json([
@@ -124,36 +120,14 @@ class EmailVerificationController extends Controller
         ]);
     }
 
-    /**
-     * Check verification status for the authenticated user or by email query.
-     */
     public function status(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        if (! $user && $request->filled('email')) {
-            $user = User::where('email', $request->query('email'))->first();
-        }
-
-        if (! $user) {
-            return response()->json([
-                'verified' => false,
-                'message' => 'Pengguna tidak ditemukan.',
-            ], 404);
-        }
-
-        $isVerified = $user->hasVerifiedEmail();
-        $token = null;
-
-        if ($isVerified && ! $request->user()) {
-            $token = $user->createToken('auth_token')->plainTextToken;
-        }
-
         return response()->json([
-            'verified' => $isVerified,
+            'verified' => $user->hasVerifiedEmail(),
             'email' => $user->email,
             'role' => $user->role,
-            'token' => $token,
         ]);
     }
 }

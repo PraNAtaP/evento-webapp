@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\EventRescheduledMail;
 use App\Models\Event;
 use App\Models\User;
+use App\Models\Vendor;
+use App\Models\VendorPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class EventRescheduleTest extends TestCase
@@ -243,6 +247,7 @@ class EventRescheduleTest extends TestCase
 
     public function test_event_can_be_rescheduled_to_its_own_current_date(): void
     {
+        Mail::fake();
         $eo = User::factory()->eo()->create();
         $date = $this->futureDate(400);
         $event = Event::factory()->create([
@@ -258,6 +263,55 @@ class EventRescheduleTest extends TestCase
                 'end_date' => $this->futureDate(401),
             ])
             ->assertOk();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_reschedule_emails_client_and_only_vendors_who_accepted(): void
+    {
+        Mail::fake();
+        $eo = User::factory()->eo()->create();
+        $client = User::factory()->client()->create();
+        $event = Event::factory()->draftingQuotation()->for($client, 'client')->create([
+            'event_date' => $this->futureDate(400),
+            'is_multi_day' => true,
+            'end_date' => $this->futureDate(401),
+        ]);
+        $acceptedVendor = Vendor::factory()->create();
+        $pendingVendor = Vendor::factory()->create();
+        foreach (['accepted' => $acceptedVendor, 'pending' => $pendingVendor] as $status => $vendor) {
+            $package = VendorPackage::factory()->for($vendor)->create();
+            $event->vendorAssignments()->create([
+                'vendor_id' => $vendor->id,
+                'package_id' => $package->id,
+                'locked_price' => $package->price,
+                'eo_offer_status' => $status,
+            ]);
+        }
+
+        $this->actingAs($eo, 'sanctum')
+            ->patchJson("/api/events/{$event->id}/reschedule", [
+                'event_date' => $this->futureDate(400),
+                'is_multi_day' => true,
+                'end_date' => $this->futureDate(403),
+            ])->assertOk();
+
+        $previousEnd = now()->addDays(401)->locale('id')->translatedFormat('d F Y');
+        $newEnd = now()->addDays(403)->locale('id')->translatedFormat('d F Y');
+        Mail::assertSent(EventRescheduledMail::class, function (EventRescheduledMail $mail) use ($client, $previousEnd, $newEnd): bool {
+            if (! $mail->hasTo($client->email)) {
+                return false;
+            }
+
+            $mail->assertSeeInHtml($previousEnd)
+                ->assertSeeInHtml($newEnd)
+                ->assertSeeInHtml('/client/booked-events');
+
+            return true;
+        });
+        Mail::assertSent(EventRescheduledMail::class, fn (EventRescheduledMail $mail): bool => $mail->hasTo($acceptedVendor->user->email)
+            && $mail->portalUrl === url('/vendor/job-offers'));
+        Mail::assertSentCount(2);
     }
 
     public function test_missing_event_returns_not_found(): void

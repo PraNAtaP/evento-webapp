@@ -7,6 +7,7 @@ use App\Http\Requests\StoreBookingRequest;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\AdminNotificationService;
+use App\Services\EventScheduleLockService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -112,35 +113,51 @@ class BookingController extends Controller
         $validated = $request->validated();
         $isMultiDay = (bool) ($validated['is_multi_day'] ?? false);
 
-        try {
-            $event = Event::create([
-                'client_id' => $request->user()->id,
-                'event_name' => $validated['event_name'],
-                'category' => $validated['category'],
-                'guest_count' => $validated['guest_count'],
-                'budget' => $validated['budget'],
-                'has_own_venue' => (bool) $validated['has_own_venue'],
-                'venue' => $validated['has_own_venue'] ? ($validated['venue'] ?? null) : null,
-                'lat' => $validated['has_own_venue'] ? ($validated['lat'] ?? null) : null,
-                'lng' => $validated['has_own_venue'] ? ($validated['lng'] ?? null) : null,
-                'event_date' => $validated['event_date'],
-                'is_multi_day' => $isMultiDay,
-                'end_date' => $isMultiDay ? ($validated['end_date'] ?? null) : null,
-                'kanban_status' => 'request',
-            ]);
+        $hasOwnVenue = (bool) $validated['has_own_venue'];
+        $venueValue = $hasOwnVenue
+            ? ($validated['venue'] ?? null)
+            : sprintf(
+                'Preferensi Area: %s, %s',
+                trim((string) $validated['preferred_city']),
+                trim((string) $validated['preferred_province'])
+            );
 
-            AdminNotificationService::notifyAdmins(
-                title: 'Pesanan Acara Baru Masuk',
-                message: "Klien {$request->user()->name} mengajukan pesanan acara '{$event->event_name}' ({$event->category}).",
-                category: 'order',
-                actionUrl: '/admin/orders',
-                metadata: ['event_id' => $event->id]
+        $endDate = $isMultiDay ? ($validated['end_date'] ?? null) : null;
+
+        try {
+            $event = app(EventScheduleLockService::class)->runWithScheduleLock(
+                startDate: $validated['event_date'],
+                endDate: $endDate,
+                conflictMessage: 'Tanggal sudah terisi',
+                callback: fn (): Event => Event::create([
+                    'client_id' => $request->user()->id,
+                    'event_name' => $validated['event_name'],
+                    'category' => $validated['category'],
+                    'guest_count' => $validated['guest_count'],
+                    'budget' => $validated['budget'],
+                    'has_own_venue' => $hasOwnVenue,
+                    'venue' => $venueValue,
+                    'lat' => $hasOwnVenue ? ($validated['lat'] ?? null) : null,
+                    'lng' => $hasOwnVenue ? ($validated['lng'] ?? null) : null,
+                    'event_date' => $validated['event_date'],
+                    'is_multi_day' => $isMultiDay,
+                    'end_date' => $endDate,
+                    'kanban_status' => 'request',
+                ]),
             );
         } catch (UniqueConstraintViolationException|QueryException $e) {
             throw ValidationException::withMessages([
                 'event_date' => ['Tanggal sudah terisi'],
             ]);
         }
+
+        AdminNotificationService::notifyAdmins(
+            title: 'Pesanan Acara Baru Masuk',
+            message: "Klien {$request->user()->name} mengajukan pesanan acara '{$event->event_name}' ({$event->category}).",
+            category: 'order',
+            actionUrl: '/admin/orders',
+            metadata: ['event_id' => $event->id]
+        );
 
         return response()->json([
             'message' => 'Booking acara berhasil dibuat.',

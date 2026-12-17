@@ -34,6 +34,7 @@ class StoreEventVendorRequest extends FormRequest
                 Rule::unique('event_vendor_assignments', 'package_id')
                     ->where('event_id', $eventId),
             ],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:100'],
             'notes' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -73,6 +74,9 @@ class StoreEventVendorRequest extends FormRequest
             'package_id.required' => 'Paket wajib dipilih.',
             'package_id.exists' => 'Paket tidak ditemukan.',
             'package_id.unique' => 'Paket ini sudah ada di acara ini.',
+            'quantity.integer' => 'Jumlah paket harus berupa bilangan bulat.',
+            'quantity.min' => 'Jumlah paket minimal 1.',
+            'quantity.max' => 'Jumlah paket maksimal 100.',
             'notes.max' => 'Catatan maksimal 500 karakter.',
         ];
     }

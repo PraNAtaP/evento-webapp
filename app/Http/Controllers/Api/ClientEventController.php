@@ -9,6 +9,7 @@ use App\Services\AdminNotificationService;
 use App\Services\KanbanTransitionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -36,23 +37,7 @@ class ClientEventController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
-        // Vendor Masking: Buka identitas vendor hanya jika DP sudah dibayar / acara sudah masuk tahap on_progress / done
-        $events->each(function ($event) {
-            $isDpPaid = $event->canRevealVendorIdentity();
-
-            $event->is_vendor_unmasked = $isDpPaid;
-
-            $event->vendorAssignments->each(function ($assignment) use ($isDpPaid) {
-                if ($assignment->vendor && ! $isDpPaid) {
-                    $categoryName = ucfirst($assignment->vendor->category ?? 'Layanan');
-                    $assignment->vendor->business_name = "Mitra {$categoryName} EO";
-                    $assignment->vendor->contact_number = null;
-                    $assignment->vendor->social_media = null;
-                    $assignment->vendor->address = null;
-                    $assignment->vendor->description = null;
-                }
-            });
-        });
+        $events->each($this->prepareClientEvent(...));
 
         return response()->json([
             'events' => $events,
@@ -79,20 +64,7 @@ class ClientEventController extends Controller
             'payments',
         ]);
 
-        $isDpPaid = $event->canRevealVendorIdentity();
-
-        $event->is_vendor_unmasked = $isDpPaid;
-
-        $event->vendorAssignments->each(function ($assignment) use ($isDpPaid) {
-            if ($assignment->vendor && ! $isDpPaid) {
-                $categoryName = ucfirst($assignment->vendor->category ?? 'Layanan');
-                $assignment->vendor->business_name = "Mitra {$categoryName} EO";
-                $assignment->vendor->contact_number = null;
-                $assignment->vendor->social_media = null;
-                $assignment->vendor->address = null;
-                $assignment->vendor->description = null;
-            }
-        });
+        $this->prepareClientEvent($event);
 
         return response()->json([
             'event' => $event,
@@ -125,19 +97,19 @@ class ClientEventController extends Controller
             'terms_accepted.accepted' => 'Anda harus menyetujui Syarat dan Ketentuan terlebih dahulu.',
         ]);
 
-        // Simpan waktu dan versi Syarat dan Ketentuan yang disetujui
-        $event->update([
-            'terms_accepted_at' => now(),
-            'terms_version' => '1.0',
-        ]);
+        $updatedEvent = DB::transaction(function () use ($event): Event {
+            $lockedEvent = $this->lockEventForQuotationReview($event);
+            $lockedEvent->update([
+                'terms_accepted_at' => now(),
+                'terms_version' => '1.0',
+            ]);
 
-        // Setujui seluruh assignment vendor yang aktif
-        $event->vendorAssignments()
-            ->where('eo_offer_status', '!=', 'rejected')
-            ->update(['client_approval' => 'approved']);
+            $lockedEvent->vendorAssignments()
+                ->where('eo_offer_status', '!=', 'rejected')
+                ->update(['client_approval' => 'approved']);
 
-        // Jalankan transisi ke awaiting_dp (membuat tagihan DP dan pelunasan)
-        $updatedEvent = $this->transitionService->transition($event, 'awaiting_dp');
+            return $this->transitionService->transition($lockedEvent, 'awaiting_dp');
+        });
 
         // Kirim email tagihan DP ke klien
         $dpPayment = $updatedEvent->payments()->where('payment_type', 'dp')->first();
@@ -161,7 +133,7 @@ class ClientEventController extends Controller
 
         return response()->json([
             'message' => 'Penawaran berhasil disetujui. Tagihan pembayaran DP telah diterbitkan.',
-            'event' => $updatedEvent,
+            'event' => $this->prepareClientEvent($updatedEvent),
         ]);
     }
 
@@ -187,9 +159,11 @@ class ClientEventController extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $updatedEvent = $this->transitionService->transition($event, 'drafting_quotation', [
-            'revision_note' => $validated['note'] ?? null,
-        ]);
+        $updatedEvent = DB::transaction(fn (): Event => $this->transitionService->transition(
+            $this->lockEventForQuotationReview($event),
+            'drafting_quotation',
+            ['revision_note' => $validated['note'] ?? null],
+        ));
 
         // Kirim notifikasi internal ke Admin EO
         AdminNotificationService::notifyAdmins(
@@ -202,7 +176,51 @@ class ClientEventController extends Controller
 
         return response()->json([
             'message' => 'Permintaan revisi berhasil dikirim ke Event Organizer.',
-            'event' => $updatedEvent,
+            'event' => $this->prepareClientEvent($updatedEvent),
         ]);
+    }
+
+    private function lockEventForQuotationReview(Event $event): Event
+    {
+        $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
+
+        if ($lockedEvent->kanban_status !== 'client_review') {
+            throw ValidationException::withMessages([
+                'event' => ['Acara ini tidak sedang dalam tahap review klien.'],
+            ]);
+        }
+
+        return $lockedEvent;
+    }
+
+    private function prepareClientEvent(Event $event): Event
+    {
+        $canRevealVendor = $event->canRevealVendorIdentity();
+        $event->is_vendor_unmasked = $canRevealVendor;
+
+        foreach ($event->vendorAssignments as $assignment) {
+            $vendor = $assignment->vendor;
+            if (! $vendor) {
+                continue;
+            }
+
+            $vendor->setVisible([
+                'id', 'category', 'business_name', 'contact_number', 'social_media',
+                'address', 'description', 'image_url', 'average_rating', 'review_count', 'reviews',
+            ]);
+
+            if (! $canRevealVendor) {
+                $category = ucfirst($vendor->category ?? 'Layanan');
+                $vendor->business_name = "Mitra {$category} EO";
+                $vendor->contact_number = null;
+                $vendor->social_media = null;
+                $vendor->address = null;
+                $vendor->description = null;
+                $vendor->image_url = null;
+                $vendor->unsetRelation('reviews');
+            }
+        }
+
+        return $event;
     }
 }

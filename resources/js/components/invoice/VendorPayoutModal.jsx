@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useId } from "react";
+import React, { useState, useId } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Printer, X, ShieldCheck, Check, Clock, Upload, DollarSign, Building } from "lucide-react";
 import api from "../../api/axios";
+import { formatDate } from "../../utils/formatters";
 
 export default function VendorPayoutModal({ assignmentId, isEo = false, onClose, onSuccess }) {
     const queryClient = useQueryClient();
@@ -11,13 +13,6 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
     const [proofFile, setProofFile] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
-
-    useEffect(() => {
-        document.body.classList.add("modal-print-open");
-        return () => {
-            document.body.classList.remove("modal-print-open");
-        };
-    }, []);
 
     const { data: invoiceData, isLoading, error } = useQuery({
         queryKey: ["vendor-invoice", assignmentId],
@@ -67,32 +62,8 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
 
     const isPaid = invoiceData?.assignment?.payout_status === "paid";
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto print-modal-backdrop print:p-0 print:static print:bg-transparent print:overflow-visible">
-            {/* Direct print rules for A4 Paper standard sizing */}
-            <style dangerouslySetInnerHTML={{ __html: `
-                @page {
-                    size: A4 portrait;
-                    margin: 12mm 15mm;
-                }
-                @media print {
-                    html, body {
-                        background: #ffffff !important;
-                        margin: 0 !important;
-                        padding: 0 !important;
-                        width: 100% !important;
-                    }
-                    .print-modal-container {
-                        max-width: 100% !important;
-                        width: 100% !important;
-                        box-shadow: none !important;
-                        border: none !important;
-                        border-radius: 0 !important;
-                        margin: 0 !important;
-                        padding: 0 !important;
-                    }
-                }
-            `}} />
+    return createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto vendor-payout-print print-modal-backdrop print:p-0 print:static print:bg-transparent print:overflow-visible">
             <div className="relative bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto border border-[#E8E2D7] print-modal-container print:max-w-none print:w-full print:max-h-none print:shadow-none print:border-none print:rounded-none print:my-0">
                 
                 {/* Header Modal */}
@@ -112,7 +83,8 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                         <button
                             type="button"
                             onClick={handlePrint}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#657166] hover:bg-[#525C53] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+                            disabled={!invoiceData || isLoading || Boolean(error)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#657166] hover:bg-[#525C53] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <Printer className="w-3.5 h-3.5" />
                             <span>Cetak Voucher</span>
@@ -138,7 +110,7 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                             Gagal memuat rincian invoice vendor.
                         </div>
                     ) : (
-                        <div className="flex flex-col gap-5">
+                        <div className="flex flex-col gap-5 printable-document">
                             
                             {/* KOP RESMI VOUCHER */}
                             <div className="flex justify-between items-start pb-4 border-b border-[#E8E2D7]">
@@ -165,7 +137,7 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                                     </div>
                                     {invoiceData.payout_date && (
                                         <p className="text-[11px] text-[#738075] mt-1">
-                                            Tanggal: {invoiceData.payout_date}
+                                            Tanggal: {formatDate(invoiceData.payout_date)}
                                         </p>
                                     )}
                                 </div>
@@ -212,11 +184,24 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-[#738075]">Tanggal Pelaksanaan:</span>
-                                        <span className="text-[#2F3931]">{invoiceData.event.date}</span>
+                                        <span className="text-[#2F3931]">{formatDate(invoiceData.event.date)}</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-[#738075]">Paket Dipesan:</span>
-                                        <span className="font-medium text-[#2F3931]">{invoiceData.assignment.package_name}</span>
+                                        <span className="font-medium text-[#2F3931]">
+                                            {invoiceData.assignment.package_name}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-[#738075]">Jumlah Paket:</span>
+                                        <span className="font-semibold text-[#2F3931]">
+                                            {Math.max(1, Number(invoiceData.assignment.quantity || 1))}&times;
+                                            {Number(invoiceData.assignment.quantity || 1) > 1 && invoiceData.assignment.unit_price != null && (
+                                                <span className="text-[#738075] font-normal ml-1">
+                                                    ({Math.max(1, Number(invoiceData.assignment.quantity || 1))} &times; {formatRupiah(invoiceData.assignment.unit_price)})
+                                                </span>
+                                            )}
+                                        </span>
                                     </div>
                                     <div className="pt-2 border-t border-[#E8E2D7] flex justify-between items-baseline">
                                         <span className="font-bold text-[#2F3931]">Total Honorarium Vendor:</span>
@@ -276,7 +261,7 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                                         </label>
                                         <input
                                             type="number"
-                                            defaultValue={invoiceData.assignment.locked_price}
+                                            defaultValue={invoiceData.assignment.vendor_fee ?? invoiceData.assignment.locked_price}
                                             onChange={(e) => setNominal(e.target.value)}
                                             className="w-full text-xs font-bold px-3 py-2 bg-white rounded-xl border border-[#E8E2D7] focus:outline-hidden focus:ring-1 focus:ring-[#657166]"
                                             required
@@ -324,6 +309,7 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                 </div>
 
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

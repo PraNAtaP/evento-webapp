@@ -78,9 +78,11 @@ class StoreBookingRequest extends FormRequest
             'event_name' => ['required', 'string', 'max:150'],
             'category' => ['required', 'string', 'max:100'],
             'guest_count' => ['required', 'integer', 'min:1'],
-            'budget' => ['required', 'numeric', 'min:0'],
+            'budget' => ['required', 'numeric', 'gt:0'],
             'has_own_venue' => ['required', 'boolean'],
             'venue' => ['nullable', 'string', 'max:255', 'required_if:has_own_venue,true'],
+            'preferred_province' => ['nullable', 'string', 'max:100', 'required_if:has_own_venue,false'],
+            'preferred_city' => ['nullable', 'string', 'max:100', 'required_if:has_own_venue,false'],
             'lat' => ['required_if:has_own_venue,true', 'nullable', 'numeric', 'between:-90,90'],
             'lng' => ['required_if:has_own_venue,true', 'nullable', 'numeric', 'between:-180,180'],
             'event_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
@@ -105,6 +107,25 @@ class StoreBookingRequest extends FormRequest
                 $validator->errors()->add('email', 'Alamat email Anda belum diverifikasi. Harap verifikasi email Anda terlebih dahulu sebelum mengajukan acara.');
             }
 
+            // 0b. Validasi Preferensi Wilayah Indonesia jika tidak memiliki venue sendiri
+            if ($this->has('has_own_venue') && ! $this->boolean('has_own_venue')) {
+                $regions = config('indonesia_regions', []);
+                $province = trim((string) $this->input('preferred_province', ''));
+                $city = trim((string) $this->input('preferred_city', ''));
+
+                if ($province !== '' && ! array_key_exists($province, $regions)) {
+                    $validator->errors()->add(
+                        'preferred_province',
+                        'Provinsi preferensi acara harus berada di dalam wilayah Indonesia.'
+                    );
+                } elseif ($province !== '' && $city !== '' && ! in_array($city, $regions[$province], true)) {
+                    $validator->errors()->add(
+                        'preferred_city',
+                        'Kota/kabupaten preferensi acara harus berada di dalam wilayah Indonesia sesuai provinsi yang dipilih.'
+                    );
+                }
+            }
+
             $category = $this->input('category');
             $eventDateInput = $this->input('event_date');
             $isMultiDay = (bool) $this->input('is_multi_day', false);
@@ -122,7 +143,7 @@ class StoreBookingRequest extends FormRequest
                 $categoryLabel = ucfirst($category);
 
                 if ($categoryModel) {
-                    if (! $categoryModel->is_active) {
+                    if (! $categoryModel->is_active || $categoryModel->is_archived) {
                         $validator->errors()->add('category', 'Kategori acara yang dipilih sedang tidak aktif.');
 
                         return;
@@ -208,11 +229,13 @@ class StoreBookingRequest extends FormRequest
             'guest_count.min' => 'Jumlah tamu minimal 1 orang.',
             'budget.required' => 'Anggaran (budget) wajib diisi.',
             'budget.numeric' => 'Anggaran harus berupa angka nominal.',
-            'budget.min' => 'Anggaran tidak boleh negatif.',
+            'budget.gt' => 'Anggaran acara harus lebih dari Rp 0.',
             'has_own_venue.required' => 'Informasi kepemilikan venue wajib ditentukan.',
             'has_own_venue.boolean' => 'Informasi kepemilikan venue harus bernilai boolean.',
             'venue.required_if' => 'Nama atau alamat venue wajib diisi jika Anda sudah memiliki venue.',
             'venue.max' => 'Nama venue maksimal 255 karakter.',
+            'preferred_province.required_if' => 'Provinsi preferensi acara (wilayah Indonesia) wajib dipilih jika belum memiliki venue sendiri.',
+            'preferred_city.required_if' => 'Kota atau kabupaten preferensi acara (wilayah Indonesia) wajib dipilih jika belum memiliki venue sendiri.',
             'lat.required_if' => 'Pilih titik lokasi venue di peta.',
             'lat.numeric' => 'Koordinat latitude tidak valid.',
             'lat.between' => 'Latitude harus di antara -90 dan 90.',

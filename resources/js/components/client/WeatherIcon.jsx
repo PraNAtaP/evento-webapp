@@ -6,7 +6,7 @@ const CLOUD = "M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 0 9.
  * Ikon cuaca SVG inline berdasarkan kategori musim dari API /musim.
  *
  * @param {Object} props
- * @param {"sangat_basah"|"basah"|"pancaroba"|"kemarau"} props.kategori - Kategori musim
+ * @param {"sangat_tinggi"|"tinggi"|"menengah"|"rendah"} props.kategori - Kategori curah hujan
  * @param {string} [props.className] - Kelas ukuran/warna tambahan
  */
 export default function WeatherIcon({ kategori, className = "w-14 h-14" }) {
@@ -21,7 +21,7 @@ export default function WeatherIcon({ kategori, className = "w-14 h-14" }) {
         role: "img",
     };
 
-    if (kategori === "kemarau") {
+    if (kategori === "rendah") {
         return (
             <svg {...common} aria-label="Cerah">
                 <circle cx="24" cy="24" r="8" fill="#F2C94C" stroke="#C99A1E" />
@@ -32,7 +32,7 @@ export default function WeatherIcon({ kategori, className = "w-14 h-14" }) {
         );
     }
 
-    if (kategori === "pancaroba") {
+    if (kategori === "menengah") {
         return (
             <svg {...common} aria-label="Cerah berawan dan gerimis">
                 <circle cx="17" cy="15" r="5.5" fill="#F2C94C" stroke="#C99A1E" />
@@ -45,7 +45,7 @@ export default function WeatherIcon({ kategori, className = "w-14 h-14" }) {
         );
     }
 
-    if (kategori === "sangat_basah") {
+    if (kategori === "sangat_tinggi") {
         return (
             <svg {...common} aria-label="Hujan lebat dan petir">
                 <g transform="translate(2 0) scale(1.65)">

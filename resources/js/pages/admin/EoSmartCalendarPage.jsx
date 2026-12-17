@@ -5,6 +5,7 @@ import BookingCalendar, {
     checkRangeOverlap,
     formatDateToDMY,
     formatDateToYMD,
+    parseYmdLocal,
 } from "../../components/client/BookingCalendar";
 import LocationPicker from "../../components/location/LocationPicker";
 import { CATEGORY_LABELS } from "../../data/kanbanData";
@@ -152,10 +153,10 @@ export default function EoSmartCalendarPage() {
             errors.event_name = ["Nama acara wajib diisi."];
         }
         if (!guestCount || parseInt(guestCount, 10) < 1) {
-            errors.guest_count = ["Estimasi jumlah tamu wajib diisi."];
+            errors.guest_count = ["Estimasi jumlah tamu wajib diisi (minimal 1 orang)."];
         }
-        if (!budget || parseFloat(budget) < 0) {
-            errors.budget = ["Anggaran acara wajib diisi."];
+        if (!budget || parseFloat(budget) <= 0) {
+            errors.budget = ["Anggaran acara wajib diisi dan harus lebih dari Rp 0."];
         }
         if (hasOwnVenue && !venue.trim()) {
             errors.venue = ["Nama atau alamat lokasi acara wajib diisi."];
@@ -172,16 +173,35 @@ export default function EoSmartCalendarPage() {
             return;
         }
         if (isMultiDay) {
-            if (!effectiveEndDateStr) {
+            const parsedStart = parseYmdLocal(formattedStart);
+            const parsedEnd = parseYmdLocal(effectiveEndDateStr);
+            if (!effectiveEndDateStr || !parsedEnd) {
                 errors.end_date = ["Tanggal selesai wajib diisi."];
-            } else if (checkRangeOverlap(startDate, new Date(effectiveEndDateStr), bookedDates)) {
+            } else if (parsedStart && parsedEnd < parsedStart) {
+                errors.end_date = ["Tanggal selesai tidak boleh lebih awal dari tanggal mulai."];
+            } else if (checkRangeOverlap(startDate, parsedEnd, bookedDates)) {
                 errors.end_date = ["Rentang tanggal melewati jadwal yang sudah terisi."];
             }
         }
 
         if (Object.keys(errors).length > 0) {
             setFieldErrors(errors);
-            setErrorMessage("Silakan lengkapi seluruh kolom yang ditandai wajib.");
+            setErrorMessage("Silakan lengkapi atau perbaiki kolom yang disorot merah.");
+            const fieldToId = {
+                manual_client_name: "eo-manual-client-name",
+                client_id: "eo-client-id",
+                event_name: "eo-event-name",
+                end_date: "eo-end-date",
+                guest_count: "eo-guest-count",
+                budget: "eo-budget",
+                venue: "eo-venue",
+            };
+            const firstKey = Object.keys(errors).find((k) => fieldToId[k]);
+            if (firstKey) {
+                const targetEl = document.getElementById(fieldToId[firstKey]);
+                targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+                targetEl?.focus();
+            }
             return;
         }
 
@@ -222,9 +242,9 @@ export default function EoSmartCalendarPage() {
             setCustomEndDate("");
 
             // Segarkan data Smart Calendar EO, Pesanan Masuk, Kanban, dan tanggal terisi Klien
-            queryClient.invalidateQueries(["admin-smart-calendar"]);
-            queryClient.invalidateQueries(["admin-event-orders"]);
-            queryClient.invalidateQueries(["booked-dates"]);
+            queryClient.invalidateQueries({ queryKey: ["admin-smart-calendar"] });
+            queryClient.invalidateQueries({ queryKey: ["admin-event-orders"] });
+            queryClient.invalidateQueries({ queryKey: ["booked-dates"] });
         } catch (err) {
             if (err.response?.status === 422) {
                 setErrorMessage(err.response.data?.message || "Validasi gagal.");
@@ -420,7 +440,7 @@ export default function EoSmartCalendarPage() {
                                 </div>
                             )}
 
-                            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                                 {/* Pilihan Sumber Data Klien */}
                                 <div className="p-3 bg-[#FAF6F0] rounded-xl border border-[#E8E2D7]">
                                     <label className="block text-xs font-bold text-[#2F3931] mb-2">
@@ -455,11 +475,16 @@ export default function EoSmartCalendarPage() {
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                             <div>
                                                 <input
+                                                    id="eo-manual-client-name"
                                                     type="text"
                                                     value={manualClientName}
                                                     onChange={(e) => setManualClientName(e.target.value)}
                                                     placeholder="Nama Klien (cth: Andi & Sari)"
-                                                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8]"
+                                                    className={`w-full px-3 py-2 border rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8] ${
+                                                        fieldErrors.manual_client_name
+                                                            ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20"
+                                                            : "bg-white border-slate-300"
+                                                    }`}
                                                 />
                                                 {fieldErrors.manual_client_name && (
                                                     <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.manual_client_name[0]}</p>
@@ -478,9 +503,14 @@ export default function EoSmartCalendarPage() {
                                     ) : (
                                         <div>
                                             <select
+                                                id="eo-client-id"
                                                 value={selectedClientId}
                                                 onChange={(e) => setSelectedClientId(e.target.value)}
-                                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8]"
+                                                className={`w-full px-3 py-2 border rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8] ${
+                                                    fieldErrors.client_id
+                                                        ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20"
+                                                        : "bg-white border-slate-300"
+                                                }`}
                                             >
                                                 <option value="">-- Pilih Akun Klien Terdaftar --</option>
                                                 {registeredClients.map((c) => (
@@ -529,11 +559,16 @@ export default function EoSmartCalendarPage() {
                                         Nama Acara <span className="text-rose-500">*</span>
                                     </label>
                                     <input
+                                        id="eo-event-name"
                                         type="text"
                                         value={eventName}
                                         onChange={(e) => setEventName(e.target.value)}
                                         placeholder="Contoh: Resepsi Pernikahan Andi & Sari (Urgent)"
-                                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8]"
+                                        className={`w-full px-3.5 py-2.5 border rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8] ${
+                                            fieldErrors.event_name
+                                                ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20"
+                                                : "bg-white border-slate-300"
+                                        }`}
                                     />
                                     {fieldErrors.event_name && (
                                         <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.event_name[0]}</p>
@@ -581,9 +616,14 @@ export default function EoSmartCalendarPage() {
                                                     readOnly
                                                     value={effectiveEndDateStr ? formatDateToDMY(effectiveEndDateStr) : ""}
                                                     placeholder="dd/MM/yyyy"
-                                                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 font-mono cursor-pointer"
+                                                    className={`w-full px-3.5 py-2.5 border rounded-xl text-xs font-semibold text-slate-800 font-mono cursor-pointer ${
+                                                        fieldErrors.end_date
+                                                            ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20"
+                                                            : "bg-white border-slate-300"
+                                                    }`}
                                                 />
                                                 <input
+                                                    id="eo-end-date"
                                                     type="date"
                                                     min={formatDateToYMD(startDate) || undefined}
                                                     value={effectiveEndDateStr}
@@ -605,12 +645,17 @@ export default function EoSmartCalendarPage() {
                                             Estimasi Tamu <span className="text-rose-500">*</span>
                                         </label>
                                         <input
+                                            id="eo-guest-count"
                                             type="number"
                                             min="1"
                                             value={guestCount}
                                             onChange={(e) => setGuestCount(e.target.value)}
                                             placeholder="Contoh: 250"
-                                            className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8]"
+                                            className={`w-full px-3.5 py-2.5 border rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8] ${
+                                                fieldErrors.guest_count
+                                                    ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20"
+                                                    : "bg-white border-slate-300"
+                                            }`}
                                         />
                                         {fieldErrors.guest_count && (
                                             <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.guest_count[0]}</p>
@@ -624,12 +669,17 @@ export default function EoSmartCalendarPage() {
                                         <div className="relative">
                                             <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">Rp</span>
                                             <input
+                                                id="eo-budget"
                                                 type="text"
                                                 inputMode="numeric"
                                                 value={formatCurrencyInput(budget)}
                                                 onChange={(e) => setBudget(parseCurrencyInput(e.target.value))}
                                                 placeholder="Contoh: 50.000.000"
-                                                className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8]"
+                                                className={`w-full pl-10 pr-3.5 py-2.5 border rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8] ${
+                                                    fieldErrors.budget
+                                                        ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20"
+                                                        : "bg-white border-slate-300"
+                                                }`}
                                             />
                                         </div>
                                         {fieldErrors.budget && (
@@ -663,11 +713,16 @@ export default function EoSmartCalendarPage() {
                                                 Nama Gedung & Alamat Lokasi <span className="text-rose-500">*</span>
                                             </label>
                                             <textarea
+                                                id="eo-venue"
                                                 rows={2}
                                                 value={venue}
                                                 onChange={(e) => setVenue(e.target.value)}
                                                 placeholder="Alamat lengkap gedung / lokasi acara..."
-                                                className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8]"
+                                                className={`w-full px-3.5 py-2.5 border rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#99CDD8] ${
+                                                    fieldErrors.venue
+                                                        ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20"
+                                                        : "bg-white border-slate-300"
+                                                }`}
                                             />
                                             {fieldErrors.venue && (
                                                 <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.venue[0]}</p>

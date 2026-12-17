@@ -134,7 +134,7 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
                             vendor.image_url,
                         ].filter(Boolean);
 
-                        const avgRating = vendor.average_rating || 5.0;
+                        const avgRating = vendor.average_rating ?? 0;
                         const reviewCount = vendor.review_count || vendor.reviews?.length || 0;
                         const firstReview = vendor.reviews?.[0] || null;
 
@@ -163,8 +163,13 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
                                             </span>
                                         </div>
 
-                                        <p className="text-sm font-bold text-[#2F3931] mt-1.5">
-                                            {assignment.package_name || pkg.package_name || `Paket ${categoryLabel}`}
+                                        <p className="text-sm font-bold text-[#2F3931] mt-1.5 flex items-center gap-1.5 flex-wrap">
+                                            <span>{assignment.package_name || pkg.package_name || `Paket ${categoryLabel}`}</span>
+                                            {Number(assignment.quantity || 1) > 1 && (
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DAEBE3] text-[#224436] border border-[#BCD4C9] text-[10px] font-extrabold">
+                                                    {Number(assignment.quantity)}&times;
+                                                </span>
+                                            )}
                                         </p>
 
                                         {pkg.description && (
@@ -179,6 +184,11 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
                                         <span className="text-sm font-black text-[#1D4A54]">
                                             {rupiah(assignment.locked_price || pkg.price)}
                                         </span>
+                                        {Number(assignment.quantity || 1) > 1 && (
+                                            <span className="block text-[10px] text-[#738075]">
+                                                {Number(assignment.quantity)} &times; {rupiah((Number(assignment.locked_price || 0) / Number(assignment.quantity)) || pkg.price)}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
 
@@ -444,7 +454,7 @@ export default function EventOfferCard({ event, onRevision, onSuccess }) {
                                 <div className="flex items-center gap-1.5 mt-0.5">
                                     <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
                                     <span className="text-xs font-black text-amber-900">
-                                        {selectedVendorReviews.average_rating || 5}
+                                        {selectedVendorReviews.average_rating || "Belum ada rating"}
                                     </span>
                                     <span className="text-xs text-[#738075]">
                                         ({selectedVendorReviews.review_count || selectedVendorReviews.reviews?.length || 0} Ulasan Klien)

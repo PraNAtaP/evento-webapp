@@ -35,7 +35,10 @@ class VendorCatalogController extends Controller
 
         $vendors = Vendor::query()
             ->select(['id', 'business_name', 'category', 'address', 'image_url'])
+            ->catalogActive()
+            ->withAvg('reviews', 'rating')
             ->withCount([
+                'reviews',
                 'packages',
                 'packages as attached_packages_count' => fn ($query) => $query->whereIn('id', $attachedPackageIds),
             ])
@@ -68,6 +71,7 @@ class VendorCatalogController extends Controller
      */
     public function packages(Event $event, Vendor $vendor): AnonymousResourceCollection
     {
+        abort_unless($vendor->isApproved() && $vendor->is_active, 404);
         $attachedPackageIds = $this->attachedPackageIds($event);
 
         // Kolom dipilih eksplisit agar image_public_id tidak pernah ikut dimuat.
@@ -101,6 +105,7 @@ class VendorCatalogController extends Controller
     private function categoryOptions(): array
     {
         return Vendor::query()
+            ->catalogActive()
             ->selectRaw('LOWER(TRIM(category)) as value, MIN(TRIM(category)) as label')
             ->groupByRaw('LOWER(TRIM(category))')
             ->orderBy('value')

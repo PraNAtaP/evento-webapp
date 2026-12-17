@@ -57,7 +57,7 @@ class AdminActionItemTest extends TestCase
         $onProgressEvent = Event::factory()->create(['kanban_status' => 'on_progress']);
         EventVendorAssignment::factory()->accepted()->create([
             'event_id' => $onProgressEvent->id,
-            'payout_status' => 'pending',
+            'payout_status' => 'unpaid',
         ]);
 
         $counts = $this->countsFor($eo);

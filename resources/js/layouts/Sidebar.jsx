@@ -1,3 +1,4 @@
+import { Archive, Star, Wallet } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -119,6 +120,9 @@ const ROLE_MENUS = {
                 </svg>
             ),
         },
+        { title: "Riwayat Acara", path: "/admin/event-history", badge: null, icon: <Archive className="h-4 w-4" /> },
+        { title: "Rekap Kas", path: "/admin/cash-summary", badge: null, icon: <Wallet className="h-4 w-4" /> },
+        { title: "Ulasan EO", path: "/admin/reviews", badge: null, icon: <Star className="h-4 w-4" /> },
     ],
 
     vendor: [
@@ -129,6 +133,17 @@ const ROLE_MENUS = {
             icon: (
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+            ),
+        },
+        {
+            title: "Tawaran Pekerjaan",
+            path: "/vendor/job-offers",
+            badge: null,
+            icon: (
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="7" width="18" height="14" rx="2" />
+                    <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" />
                 </svg>
             ),
         },
@@ -145,17 +160,8 @@ const ROLE_MENUS = {
                 </svg>
             ),
         },
-        {
-            title: "Tawaran Pekerjaan",
-            path: "/vendor/job-offers",
-            badge: null,
-            icon: (
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="7" width="18" height="14" rx="2" />
-                    <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" />
-                </svg>
-            ),
-        },
+        { title: "Riwayat Pekerjaan", path: "/vendor/job-history", badge: null, icon: <Archive className="h-4 w-4" /> },
+        { title: "Ulasan dari Klien", path: "/vendor/reviews", badge: null, icon: <Star className="h-4 w-4" /> },
     ],
 
     client: [
@@ -180,22 +186,22 @@ const ROLE_MENUS = {
             ),
         },
         {
-            title: "Penawaran EO",
-            path: "/client/offers",
-            badge: null,
-            icon: (
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-            ),
-        },
-        {
             title: "Pembayaran & riwayat",
             path: "/client/payments",
             badge: null,
             icon: (
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                </svg>
+            ),
+        },
+        {
+            title: "Penawaran EO",
+            path: "/client/offers",
+            badge: null,
+            icon: (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                 </svg>
             ),
         },
@@ -209,6 +215,7 @@ const ROLE_MENUS = {
                 </svg>
             ),
         },
+        { title: "Ulasan Saya", path: "/client/reviews", badge: null, icon: <Star className="h-4 w-4" /> },
     ],
 };
 

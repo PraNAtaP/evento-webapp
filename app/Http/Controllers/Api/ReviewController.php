@@ -11,6 +11,26 @@ use Illuminate\Http\Request;
 
 class ReviewController extends Controller
 {
+    public function inbox(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $reviews = Review::query()->with([
+            'event:id,event_name,event_date',
+            'vendor:id,business_name',
+            'client:id,name',
+        ]);
+
+        match ($user->role) {
+            'client' => $reviews->where('client_id', $user->id),
+            'vendor' => $reviews->where('reviewee_type', 'vendor')
+                ->where('vendor_id', $user->vendor?->id ?? abort(404, 'Profil vendor tidak ditemukan.')),
+            'eo' => $reviews->where('reviewee_type', 'eo'),
+            default => abort(403),
+        };
+
+        return response()->json($reviews->latest()->orderByDesc('id')->paginate(15));
+    }
+
     /**
      * Mengambil daftar ulasan pada suatu event tertentu.
      */
@@ -37,16 +57,14 @@ class ReviewController extends Controller
     {
         $user = $request->user();
 
-        // Hanya klien pemilik acara atau EO yang dapat membuat ulasan
-        if ($user->role === 'client' && $event->client_id !== $user->id) {
+        if (! $user->isClient() || $event->client_id !== $user->id) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Anda tidak memiliki hak untuk memberikan ulasan pada acara ini.',
             ], 403);
         }
 
-        // Pastikan acara sudah berstatus selesai (completed)
-        if ($event->kanban_status !== 'completed' && is_null($event->completed_at)) {
+        if ($event->kanban_status !== 'done') {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Ulasan dan penilaian bintang hanya dapat diberikan setelah acara selesai.',
@@ -65,6 +83,16 @@ class ReviewController extends Controller
         ]);
 
         $vendorId = $validated['reviewee_type'] === 'vendor' ? $validated['vendor_id'] : null;
+
+        if ($vendorId !== null && ! $event->vendorAssignments()
+            ->where('vendor_id', $vendorId)
+            ->where('eo_offer_status', 'accepted')
+            ->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ulasan hanya dapat diberikan untuk vendor yang mengerjakan acara ini.',
+            ], 422);
+        }
 
         $review = Review::updateOrCreate(
             [

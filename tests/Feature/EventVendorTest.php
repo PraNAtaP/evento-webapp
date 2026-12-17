@@ -866,4 +866,63 @@ class EventVendorTest extends TestCase
             ->assertJsonPath('event.eo_fee', '5000000.00')
             ->assertJsonPath('event.quotation_total', 30000000);
     }
+
+    public function test_assign_vendor_with_quantity_multiplies_locked_price_honor_and_invoice(): void
+    {
+        $event = Event::factory()->create(['kanban_status' => 'drafting_quotation']);
+
+        $response = $this->addVendor($event, [
+            'package_id' => $this->package->id,
+            'quantity' => 2,
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.quantity', 2)
+            ->assertJsonPath('data.package_price', 25000000)
+            ->assertJsonPath('data.price', 50000000);
+
+        $assignment = EventVendorAssignment::query()->where('event_id', $event->id)->firstOrFail();
+        $this->assertSame(2, $assignment->quantity);
+        $this->assertSame(50000000.0, (float) $assignment->locked_price);
+        $this->assertSame(50000000.0, $assignment->getVendorHonorAmount());
+
+        // Board Inspector menghitung subtotal vendor sesuai 2x harga paket
+        $this->actingAs($this->eo, 'sanctum')
+            ->getJson("/api/events/{$event->id}")
+            ->assertOk()
+            ->assertJsonPath('data.vendors_total', 50000000)
+            ->assertJsonPath('data.vendors.0.quantity', 2);
+
+        // Vendor invoice juga membawa quantity, unit_price, dan vendor_fee yang sudah dikali quantity
+        $this->actingAs($this->eo, 'sanctum')
+            ->getJson("/api/vendor-assignments/{$assignment->id}/invoice")
+            ->assertOk()
+            ->assertJsonPath('data.assignment.quantity', 2)
+            ->assertJsonPath('data.assignment.unit_price', 25000000)
+            ->assertJsonPath('data.assignment.vendor_fee', 50000000);
+    }
+
+    public function test_assign_vendor_defaults_quantity_to_one_when_omitted(): void
+    {
+        $event = Event::factory()->create(['kanban_status' => 'drafting_quotation']);
+
+        $this->addVendor($event, ['package_id' => $this->package->id])
+            ->assertCreated()
+            ->assertJsonPath('data.quantity', 1)
+            ->assertJsonPath('data.price', 25000000);
+    }
+
+    public function test_assign_vendor_rejects_invalid_quantity(): void
+    {
+        $event = Event::factory()->create(['kanban_status' => 'drafting_quotation']);
+
+        foreach ([0, -2, 101] as $invalidQty) {
+            $this->addVendor($event, [
+                'package_id' => $this->package->id,
+                'quantity' => $invalidQty,
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['quantity']);
+        }
+    }
 }

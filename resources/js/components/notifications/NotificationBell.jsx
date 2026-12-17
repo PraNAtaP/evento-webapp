@@ -14,6 +14,36 @@ import {
 } from "lucide-react";
 import api from "../../api/axios";
 
+function notificationDestination(notification) {
+    const { payment_id, vendor_id, event_id } = notification.metadata ?? {};
+
+    if (payment_id) return `/admin/payments?${new URLSearchParams({ payment: payment_id })}`;
+    if (vendor_id) return `/admin/vendors?${new URLSearchParams({ vendor: vendor_id })}`;
+    if (event_id) return `/admin/kanban?${new URLSearchParams({ event: event_id })}`;
+
+    return notification.action_url;
+}
+
+function playNotificationChime(context) {
+    if (context?.state !== "running") return;
+
+    const start = context.currentTime;
+    [659.25, 987.77].forEach((frequency, index) => {
+        const noteStart = start + index * 0.09;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.09, noteStart + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, noteStart + 0.23);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(noteStart);
+        oscillator.stop(noteStart + 0.24);
+    });
+}
+
 export default function NotificationBell() {
     const navigate = useNavigate();
     const [isOpen, setIsOpen] = useState(false);
@@ -28,51 +58,87 @@ export default function NotificationBell() {
     );
 
     const dropdownRef = useRef(null);
-    const previousUnreadCountRef = useRef(0);
-    const hasInitialLoadedRef = useRef(false);
+    const audioContextRef = useRef(null);
+    const incomingNotificationRef = useRef(null);
+    const fetchingRef = useRef(false);
+
+    useEffect(() => {
+        const unlockAudio = () => {
+            const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+            if (!AudioContext) return;
+
+            try {
+                const context = audioContextRef.current ?? new AudioContext();
+                audioContextRef.current = context;
+                if (context.state !== "running") context.resume().catch(() => {});
+            } catch {
+                // Notifikasi visual tetap tersedia jika audio diblokir peramban.
+            }
+        };
+        window.addEventListener("click", unlockAudio, true);
+        window.addEventListener("keydown", unlockAudio, true);
+
+        return () => {
+            window.removeEventListener("click", unlockAudio, true);
+            window.removeEventListener("keydown", unlockAudio, true);
+            audioContextRef.current?.close().catch(() => {});
+            audioContextRef.current = null;
+        };
+    }, []);
 
     // Ambil data notifikasi dari API
     const fetchNotifications = useCallback(async (isSilent = false) => {
+        if (fetchingRef.current) return;
+        fetchingRef.current = true;
         if (!isSilent) setIsLoading(true);
         try {
             const res = await api.get("/admin/notifications?limit=25");
             const data = res.data?.data || [];
             const sum = res.data?.summary || { unread_count: 0, total_count: 0 };
 
-            // Cek apakah ada notifikasi baru untuk Web Notification browser
+            const previous = incomingNotificationRef.current;
+            const newest = previous && data.find((item) =>
+                !item.is_read && !previous.ids.has(item.id) &&
+                (Date.parse(item.created_at) || 0) >= previous.latest
+            );
+            const ids = previous?.ids ?? new Set();
+            let latest = previous?.latest ?? 0;
+            for (const item of data) {
+                ids.add(item.id);
+                latest = Math.max(latest, Date.parse(item.created_at) || 0);
+            }
+            incomingNotificationRef.current = { ids, latest };
+            setNotifications(data);
+            setSummary(sum);
+
+            if (newest) playNotificationChime(audioContextRef.current);
+
             if (
-                hasInitialLoadedRef.current &&
-                sum.unread_count > previousUnreadCountRef.current &&
+                newest &&
                 typeof window !== "undefined" &&
                 "Notification" in window &&
                 Notification.permission === "granted"
             ) {
-                const newest = data[0];
-                if (newest && !newest.is_read) {
-                    try {
-                        const browserNotif = new Notification(newest.title, {
-                            body: newest.message,
-                            icon: "/logo.png",
-                        });
-                        browserNotif.onclick = () => {
-                            window.focus();
-                            if (newest.action_url) {
-                                navigate(newest.action_url);
-                            }
-                        };
-                    } catch {
-                        // Ignore notification errors in restrictive environments
-                    }
+                try {
+                    const browserNotif = new Notification(newest.title, {
+                        body: newest.message,
+                        icon: "/logo.png",
+                    });
+                    browserNotif.onclick = () => {
+                        window.focus();
+                        const destination = notificationDestination(newest);
+                        if (destination) {
+                            navigate(destination);
+                        }
+                    };
+                } catch {
+                    // Ignore notification errors in restrictive environments
                 }
             }
-
-            previousUnreadCountRef.current = sum.unread_count;
-            hasInitialLoadedRef.current = true;
-            setNotifications(data);
-            setSummary(sum);
         } catch {
             // Abaikan kesalahan koneksi polling
         } finally {
+            fetchingRef.current = false;
             if (!isSilent) setIsLoading(false);
         }
     }, [navigate]);
@@ -128,24 +194,26 @@ export default function NotificationBell() {
         }
     };
 
-    // Tandai 1 notifikasi telah dibaca
-    const handleMarkAsRead = async (id, actionUrl) => {
+    const openNotification = async (notification) => {
+        const destination = notificationDestination(notification);
+        if (destination) {
+            setIsOpen(false);
+            navigate(destination);
+        }
+
+        if (notification.is_read) return;
+
         try {
-            await api.patch(`/admin/notifications/${id}/read`);
+            const { data } = await api.patch(`/admin/notifications/${notification.id}/read`);
             setNotifications((prev) =>
-                prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+                prev.map((n) => (n.id === notification.id ? { ...n, is_read: true } : n))
             );
             setSummary((prev) => ({
                 ...prev,
-                unread_count: Math.max(0, prev.unread_count - 1),
+                unread_count: data.unread_count,
             }));
-
-            if (actionUrl) {
-                setIsOpen(false);
-                navigate(actionUrl);
-            }
         } catch {
-            // Handle error
+            // Status baca akan disinkronkan pada polling berikutnya.
         }
     };
 
@@ -368,7 +436,7 @@ export default function NotificationBell() {
                             filteredNotifications.map((n) => (
                                 <div
                                     key={n.id}
-                                    onClick={() => handleMarkAsRead(n.id, n.action_url)}
+                                    onClick={() => openNotification(n)}
                                     className={`p-3.5 transition-colors cursor-pointer flex items-start gap-3 relative group ${
                                         !n.is_read ? "bg-amber-50/50 hover:bg-amber-50" : "bg-white hover:bg-[#FAF6F0]/60"
                                     }`}
@@ -406,11 +474,18 @@ export default function NotificationBell() {
                                             {n.message}
                                         </p>
 
-                                        {n.action_url && (
-                                            <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#657166] hover:text-[#2F3931]">
+                                        {notificationDestination(n) && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    openNotification(n);
+                                                }}
+                                                className="mt-1 flex cursor-pointer items-center gap-1 text-[10px] font-bold text-[#657166] hover:text-[#2F3931]"
+                                            >
                                                 <span>Buka rincian</span>
                                                 <ExternalLink className="w-2.5 h-2.5" />
-                                            </div>
+                                            </button>
                                         )}
                                     </div>
 

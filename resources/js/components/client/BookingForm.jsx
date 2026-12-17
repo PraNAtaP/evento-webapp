@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from "react";
 import api from "../../api/axios";
-import { checkRangeOverlap, formatDateToDMY, formatDateToYMD } from "./BookingCalendar";
+import { checkRangeOverlap, formatDateToDMY, formatDateToYMD, parseYmdLocal } from "./BookingCalendar";
 import LocationPicker from "../location/LocationPicker";
 import WeatherIcon from "./WeatherIcon";
 import { formatCurrencyInput, parseCurrencyInput } from "../../utils/formatters";
+import {
+    INDONESIA_PROVINCES,
+    getCitiesByProvince,
+    isValidIndonesianRegion,
+} from "../../data/indonesiaRegions";
 
 /**
  * Komponen Form Pemesanan Acara untuk Klien.
@@ -41,6 +46,9 @@ export default function BookingForm({
     const [budget, setBudget] = useState("");
     const [hasOwnVenue, setHasOwnVenue] = useState(Boolean(initialEvent?.has_own_venue));
     const [venue, setVenue] = useState(initialEvent?.venue ?? "");
+    const [preferredProvince, setPreferredProvince] = useState("");
+    const [preferredCity, setPreferredCity] = useState("");
+    const availableCities = getCitiesByProvince(preferredProvince);
 
     // Ambil daftar kategori dinamis dari database (dengan fallback)
     useEffect(() => {
@@ -159,12 +167,32 @@ export default function BookingForm({
         }
     };
 
-    // Reset titik lokasi saat checkbox venue sendiri di-uncheck
+    // Reset titik lokasi saat checkbox venue sendiri di-uncheck, atau bersihkan error preferensi saat dicentang
     const handleOwnVenueToggle = (checked) => {
         setHasOwnVenue(checked);
         if (!checked) {
             setLocation(null);
         }
+        setFieldErrors((prev) => {
+            const updated = { ...prev };
+            delete updated.venue;
+            delete updated.lat;
+            delete updated.lng;
+            delete updated.preferred_province;
+            delete updated.preferred_city;
+            return updated;
+        });
+    };
+
+    const handleProvinceChange = (newProvince) => {
+        setPreferredProvince(newProvince);
+        setPreferredCity("");
+        setFieldErrors((prev) => {
+            const updated = { ...prev };
+            delete updated.preferred_province;
+            delete updated.preferred_city;
+            return updated;
+        });
     };
 
     // Handler sinkronisasi dua arah saat user mengubah tanggal selesai via form date picker
@@ -256,16 +284,32 @@ export default function BookingForm({
             errors.category = ["Kategori acara wajib dipilih."];
         }
         if (!guestCount || parseInt(guestCount, 10) < 1) {
-            errors.guest_count = ["Estimasi jumlah tamu wajib diisi (minimal 1)."];
+            errors.guest_count = ["Estimasi jumlah tamu wajib diisi (minimal 1 orang)."];
         }
-        if (!budget || parseFloat(budget) < 0) {
-            errors.budget = ["Anggaran acara wajib diisi."];
+        if (!budget || parseFloat(budget) <= 0) {
+            errors.budget = ["Anggaran acara wajib diisi dan harus lebih dari Rp 0."];
         }
         if (hasOwnVenue && !venue.trim()) {
             errors.venue = ["Nama gedung atau alamat lokasi acara wajib diisi jika sudah memiliki lokasi sendiri."];
         }
         if (hasOwnVenue && !location) {
             errors.lat = ["Pilih titik lokasi venue di peta."];
+        }
+        if (!hasOwnVenue) {
+            if (!preferredProvince) {
+                errors.preferred_province = [
+                    "Provinsi preferensi acara (wilayah Indonesia) wajib dipilih jika belum memiliki venue sendiri.",
+                ];
+            }
+            if (!preferredCity) {
+                errors.preferred_city = [
+                    "Kota atau kabupaten preferensi acara (wilayah Indonesia) wajib dipilih jika belum memiliki venue sendiri.",
+                ];
+            } else if (preferredProvince && !isValidIndonesianRegion(preferredProvince, preferredCity)) {
+                errors.preferred_city = [
+                    "Kota/kabupaten preferensi acara harus berada di dalam wilayah Indonesia sesuai provinsi yang dipilih.",
+                ];
+            }
         }
 
         if (!formattedStartDate) {
@@ -274,18 +318,36 @@ export default function BookingForm({
         }
 
         if (isMultiDay) {
-            if (!effectiveEndDateStr) {
+            const parsedStart = parseYmdLocal(formattedStartDate);
+            const parsedEnd = parseYmdLocal(effectiveEndDateStr);
+            if (!effectiveEndDateStr || !parsedEnd) {
                 errors.end_date = ["Tanggal selesai acara wajib ditentukan untuk acara multi-hari."];
-            } else if (new Date(effectiveEndDateStr) < new Date(formattedStartDate)) {
+            } else if (parsedStart && parsedEnd < parsedStart) {
                 errors.end_date = ["Tanggal selesai acara tidak boleh lebih awal dari tanggal mulai."];
-            } else if (checkRangeOverlap(startDate, new Date(effectiveEndDateStr), bookedDates)) {
+            } else if (checkRangeOverlap(startDate, parsedEnd, bookedDates)) {
                 errors.end_date = ["Rentang tanggal yang dipilih melewati tanggal yang sudah terisi."];
             }
         }
 
         if (Object.keys(errors).length > 0) {
             setFieldErrors(errors);
-            setErrorMessage("Silakan periksa kembali data formulir yang belum sesuai.");
+            setErrorMessage("Silakan lengkapi atau perbaiki kolom yang disorot merah.");
+            const fieldToId = {
+                category: "category",
+                event_name: "eventName",
+                end_date: "endDateInput",
+                guest_count: "guestCount",
+                budget: "budget",
+                venue: "venue",
+                preferred_province: "preferredProvince",
+                preferred_city: "preferredCity",
+            };
+            const firstKey = Object.keys(errors).find((k) => fieldToId[k]);
+            if (firstKey) {
+                const targetEl = document.getElementById(fieldToId[firstKey]);
+                targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+                targetEl?.focus();
+            }
             return;
         }
 
@@ -299,6 +361,8 @@ export default function BookingForm({
                 budget: parseFloat(budget),
                 has_own_venue: Boolean(hasOwnVenue),
                 venue: hasOwnVenue ? venue.trim() : null,
+                preferred_province: !hasOwnVenue ? preferredProvince : null,
+                preferred_city: !hasOwnVenue ? preferredCity : null,
                 lat: hasOwnVenue && location ? location.lat : null,
                 lng: hasOwnVenue && location ? location.lng : null,
                 event_date: formattedStartDate,
@@ -318,6 +382,8 @@ export default function BookingForm({
             setBudget("");
             setHasOwnVenue(false);
             setVenue("");
+            setPreferredProvince("");
+            setPreferredCity("");
             setLocation(null);
             setCustomEndDate("");
 
@@ -403,7 +469,7 @@ export default function BookingForm({
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 {/* 1. Dropdown Kategori Acara */}
                 <div>
                     <label
@@ -458,8 +524,8 @@ export default function BookingForm({
                         placeholder="Contoh: Pernikahan Budi & Siti / Seminar Teknologi AI"
                         maxLength={150}
                         disabled={isSubmitting}
-                        className={`w-full px-3.5 py-2.5 bg-white border ${
-                            fieldErrors.event_name ? "border-rose-400 ring-1 ring-rose-200" : "border-slate-300"
+                        className={`w-full px-3.5 py-2.5 border ${
+                            fieldErrors.event_name ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20" : "bg-white border-slate-300"
                         } rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all`}
                     />
                     {fieldErrors.event_name && (
@@ -602,8 +668,8 @@ export default function BookingForm({
                             onChange={(e) => setGuestCount(e.target.value)}
                             placeholder="Contoh: 250"
                             disabled={isSubmitting}
-                            className={`w-full px-3.5 py-2.5 bg-white border ${
-                                fieldErrors.guest_count ? "border-rose-400 ring-1 ring-rose-200" : "border-slate-300"
+                            className={`w-full px-3.5 py-2.5 border ${
+                                fieldErrors.guest_count ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20" : "bg-white border-slate-300"
                             } rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all`}
                         />
                         {fieldErrors.guest_count && (
@@ -632,8 +698,8 @@ export default function BookingForm({
                                 onChange={(e) => setBudget(parseCurrencyInput(e.target.value))}
                                 placeholder="Contoh: 50.000.000"
                                 disabled={isSubmitting}
-                                className={`w-full pl-10 pr-3.5 py-2.5 bg-white border ${
-                                    fieldErrors.budget ? "border-rose-400 ring-1 ring-rose-200" : "border-slate-300"
+                                className={`w-full pl-10 pr-3.5 py-2.5 border ${
+                                    fieldErrors.budget ? "border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20" : "bg-white border-slate-300"
                                 } rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all`}
                             />
                         </div>
@@ -662,7 +728,96 @@ export default function BookingForm({
                     </label>
                 </div>
 
-                {/* 7. Input Teks Alamat Lokasi (Jika Checkbox Dicentang) */}
+                {/* 7A. Input Preferensi Kota / Area Wilayah Indonesia (Jika Belum Punya Lokasi Sendiri) */}
+                {!hasOwnVenue && (
+                    <div className="animate-fadeIn rounded-xl border border-[#E8E2D7] bg-[#FAF6F0]/60 p-4 flex flex-col gap-3">
+                        <div>
+                            <p className="text-xs font-bold text-[#2F3931]">
+                                Kota / Area Preferensi Acara (Wilayah Indonesia) <span className="text-rose-500">*</span>
+                            </p>
+                            <p className="text-[11px] text-[#738075] mt-0.5 leading-relaxed">
+                                Karena Anda memilih rekomendasi venue dari EO, tentukan provinsi dan kota/kabupaten di Indonesia agar EO dapat menyiapkan rekomendasi lokasi yang sesuai.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label
+                                    htmlFor="preferredProvince"
+                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                >
+                                    Provinsi (Indonesia) <span className="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    id="preferredProvince"
+                                    value={preferredProvince}
+                                    onChange={(e) => handleProvinceChange(e.target.value)}
+                                    disabled={isSubmitting}
+                                    className={`w-full px-3.5 py-2.5 bg-white border ${
+                                        fieldErrors.preferred_province
+                                            ? "border-rose-400 ring-1 ring-rose-200"
+                                            : "border-slate-300"
+                                    } rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer`}
+                                >
+                                    <option value="">-- Pilih Provinsi --</option>
+                                    {INDONESIA_PROVINCES.map((prov) => (
+                                        <option key={prov} value={prov}>
+                                            {prov}
+                                        </option>
+                                    ))}
+                                </select>
+                                {fieldErrors.preferred_province && (
+                                    <p className="text-[11px] text-rose-600 mt-1">
+                                        {fieldErrors.preferred_province[0]}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="preferredCity"
+                                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                                >
+                                    Kota / Kabupaten <span className="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    id="preferredCity"
+                                    value={preferredCity}
+                                    onChange={(e) => {
+                                        setPreferredCity(e.target.value);
+                                        setFieldErrors((prev) => {
+                                            const updated = { ...prev };
+                                            delete updated.preferred_city;
+                                            return updated;
+                                        });
+                                    }}
+                                    disabled={isSubmitting || !preferredProvince}
+                                    className={`w-full px-3.5 py-2.5 bg-white border ${
+                                        fieldErrors.preferred_city
+                                            ? "border-rose-400 ring-1 ring-rose-200"
+                                            : "border-slate-300"
+                                    } rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed`}
+                                >
+                                    <option value="">
+                                        {preferredProvince ? "-- Pilih Kota / Kabupaten --" : "Pilih provinsi dahulu"}
+                                    </option>
+                                    {availableCities.map((city) => (
+                                        <option key={city} value={city}>
+                                            {city}
+                                        </option>
+                                    ))}
+                                </select>
+                                {fieldErrors.preferred_city && (
+                                    <p className="text-[11px] text-rose-600 mt-1">
+                                        {fieldErrors.preferred_city[0]}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* 7B. Input Teks Alamat Lokasi (Jika Checkbox Dicentang) */}
                 {hasOwnVenue && (
                     <div className="animate-fadeIn">
                         <label

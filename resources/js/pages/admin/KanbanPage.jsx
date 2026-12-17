@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import api from "../../api/axios";
 import KanbanBoard from "../../components/kanban/KanbanBoard";
@@ -11,6 +12,7 @@ import {
 
 export default function KanbanPage() {
     const queryClient = useQueryClient();
+    const [searchParams, setSearchParams] = useSearchParams();
     const isExplicitDummy =
         import.meta.env.DEV && import.meta.env.VITE_USE_DUMMY_KANBAN === "true";
 
@@ -20,7 +22,7 @@ export default function KanbanPage() {
     const [actionError, setActionError] = useState(null);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("all");
-    const [selectedEventId, setSelectedEventId] = useState(null);
+    const selectedEventId = searchParams.get("event");
     const [dbCategories, setDbCategories] = useState([]);
 
     // Filter kategori mengikuti kategori acara yang dibuat EO (fallback ke daftar bawaan)
@@ -107,9 +109,43 @@ export default function KanbanPage() {
     // Pindahkan kartu ke kolom lain melalui API backend
     const handleMoveCard = (cardId, newStatus) => {
         const targetEvent = events.find((evt) => String(evt.id) === String(cardId));
+        const currentStatus = targetEvent?.kanban_status ?? targetEvent?.status;
 
-        // Jika EO memindahkan ke tahapan review klien, tampilkan dialog input persentase DP
-        if (newStatus === "client_review") {
+        if (currentStatus === newStatus) {
+            return;
+        }
+
+        // Dialog input persentase DP hanya muncul saat memindahkan dari Penyusunan Penawaran ke Review Klien
+        // dan seluruh syarat pengiriman penawaran (vendor accepted, tidak ada pending, Biaya Jasa EO > 0) sudah terpenuhi
+        if (currentStatus === "drafting_quotation" && newStatus === "client_review") {
+            const assignments = targetEvent?.vendor_assignments || targetEvent?.vendorAssignments || [];
+            const hasAcceptedVendor = assignments.some(
+                (v) => (v.eo_offer_status ?? v.offer_status) === "accepted"
+            );
+            const hasPendingVendor = assignments.some(
+                (v) => (v.eo_offer_status ?? v.offer_status) === "pending"
+            );
+
+            if (assignments.length === 0) {
+                setActionError("Tidak dapat mengirim penawaran. Belum ada vendor yang di-assign ke acara ini.");
+                return;
+            }
+
+            if (!hasAcceptedVendor) {
+                setActionError("Tidak dapat mengirim penawaran. Minimal 1 vendor harus menerima tawaran (accepted).");
+                return;
+            }
+
+            if (hasPendingVendor) {
+                setActionError("Tidak dapat mengirim penawaran. Masih ada tawaran vendor yang belum dikonfirmasi (pending).");
+                return;
+            }
+
+            if (Number(targetEvent?.eo_fee || 0) <= 0) {
+                setActionError("Biaya jasa EO wajib diatur lebih dari Rp 0 di Board Inspector sebelum mengirim penawaran.");
+                return;
+            }
+
             const defaultPct = targetEvent?.dp_percentage
                 ? Number(targetEvent.dp_percentage)
                 : 30;
@@ -341,7 +377,7 @@ export default function KanbanPage() {
                     <KanbanBoard
                         cards={filteredEvents}
                         onMoveCard={handleMoveCard}
-                        onSelectCard={(card) => setSelectedEventId(card.id)}
+                        onSelectCard={(card) => setSearchParams({ event: card.id })}
                     />
                 </div>
             )}
@@ -349,7 +385,7 @@ export default function KanbanPage() {
             {/* Board Inspector (detail event, reschedule tanggal, & pembatalan acara) */}
             <BoardInspector
                 eventId={selectedEventId}
-                onClose={() => setSelectedEventId(null)}
+                onClose={() => setSearchParams({}, { replace: true })}
                 onQuotationSent={handleEventUpdated}
                 onEventRescheduled={handleEventUpdated}
                 onEventCancelled={handleEventUpdated}

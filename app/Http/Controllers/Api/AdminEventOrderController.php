@@ -35,7 +35,8 @@ class AdminEventOrderController extends Controller
                     'done',
                 ]);
             } elseif ($status === 'cancellation_requests') {
-                $query->where('cancellation_request_status', 'pending');
+                $query->where('cancellation_request_status', 'pending')
+                    ->whereNotIn('kanban_status', ['cancelled', 'rejected', 'done']);
             } elseif ($status !== 'all') {
                 $query->where('kanban_status', $status);
             }

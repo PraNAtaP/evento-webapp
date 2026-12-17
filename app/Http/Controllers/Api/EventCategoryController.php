@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\EventCategory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class EventCategoryController extends Controller
 {
@@ -34,6 +35,7 @@ class EventCategoryController extends Controller
     public function adminIndex(Request $request): JsonResponse
     {
         $categories = EventCategory::query()
+            ->where('is_archived', false)
             ->orderBy('id', 'asc')
             ->get()
             ->map(function (EventCategory $category) {
@@ -91,7 +93,14 @@ class EventCategoryController extends Controller
     {
         $validated = $request->validated();
 
-        $eventCategory->update($validated);
+        DB::transaction(function () use ($eventCategory, $validated): void {
+            $oldSlug = $eventCategory->slug;
+            $eventCategory->update($validated);
+
+            if ($oldSlug !== $eventCategory->slug) {
+                Event::where('category', $oldSlug)->update(['category' => $eventCategory->slug]);
+            }
+        });
 
         return response()->json([
             'message' => 'Kategori acara berhasil diperbarui.',

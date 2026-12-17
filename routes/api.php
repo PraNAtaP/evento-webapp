@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\EventCategoryController;
 use App\Http\Controllers\Api\EventDiscussionController;
 use App\Http\Controllers\Api\EventInspectorController;
+use App\Http\Controllers\Api\EventOperationsController;
 use App\Http\Controllers\Api\EventSummaryController;
 use App\Http\Controllers\Api\EventVendorController;
 use App\Http\Controllers\Api\ForgotPasswordController;
@@ -32,9 +33,11 @@ use App\Http\Controllers\Api\VendorPackageController;
 use App\Http\Controllers\Api\VendorProgressController;
 use App\Http\Controllers\Api\VendorRegistrationController;
 use App\Http\Controllers\SeasonController;
+use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsureApprovedVendor;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login'])->name('api.login');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1,login')->name('api.login');
 Route::post('/register', [CustomerRegistrationController::class, 'register'])->name('api.register');
 Route::post('/register/client', [CustomerRegistrationController::class, 'register'])->name('api.register.client');
 Route::post('/register/vendor', [VendorRegistrationController::class, 'register'])->name('api.register.vendor');
@@ -50,13 +53,13 @@ Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])
 // Verifikasi Email
 Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
     ->name('api.verification.verify');
-Route::get('/email/verification-status', [EmailVerificationController::class, 'status'])
-    ->name('api.verification.status');
 Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
     ->middleware('throttle:6,1')
     ->name('api.verification.send');
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function () {
+    Route::get('/email/verification-status', [EmailVerificationController::class, 'status'])
+        ->name('api.verification.status');
     Route::get('/user', [AuthController::class, 'me'])->name('api.me');
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
 
@@ -68,6 +71,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Modul Diskusi & Catatan Acara (Thread Chat Klien - EO)
     Route::get('/events/{event}/discussions', [EventDiscussionController::class, 'index'])->name('api.events.discussions.index');
     Route::post('/events/{event}/discussions', [EventDiscussionController::class, 'store'])->name('api.events.discussions.store');
+
+    Route::get('/reviews/inbox', [ReviewController::class, 'inbox'])->middleware(EnsureApprovedVendor::class);
 
     // Modul Ulasan & Rating Bintang (Client Review)
     Route::get('/events/{event}/reviews', [ReviewController::class, 'indexForEvent'])->name('api.events.reviews.index');
@@ -103,6 +108,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Modul Master & Operasional EO
     Route::middleware('role:eo')->group(function () {
+        Route::get('/admin/event-history', [EventOperationsController::class, 'eventHistory']);
+        Route::get('/admin/cash-summary', [EventOperationsController::class, 'cashSummary']);
+
         // Daftar pekerjaan yang butuh tindakan EO (dashboard)
         Route::get('/admin/action-items', [AdminActionItemController::class, 'index'])
             ->name('api.admin.action-items');
@@ -258,17 +266,19 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Modul Vendor Packages (Agnes)
-    Route::get('/vendor/packages', [VendorPackageController::class, 'index'])
-        ->name('api.vendor.packages.index');
-    Route::post('/vendor/packages', [VendorPackageController::class, 'store'])
-        ->name('api.vendor.packages.store');
-    Route::put('/vendor/packages/{vendorPackage}', [VendorPackageController::class, 'update'])
-        ->name('api.vendor.packages.update');
-    Route::delete('/vendor/packages/{vendorPackage}', [VendorPackageController::class, 'destroy'])
-        ->name('api.vendor.packages.destroy');
+    Route::middleware(EnsureApprovedVendor::class)->group(function () {
+        Route::get('/vendor/packages', [VendorPackageController::class, 'index'])
+            ->name('api.vendor.packages.index');
+        Route::post('/vendor/packages', [VendorPackageController::class, 'store'])
+            ->name('api.vendor.packages.store');
+        Route::put('/vendor/packages/{vendorPackage}', [VendorPackageController::class, 'update'])
+            ->name('api.vendor.packages.update');
+        Route::delete('/vendor/packages/{vendorPackage}', [VendorPackageController::class, 'destroy'])
+            ->name('api.vendor.packages.destroy');
+    });
 
     // Modul Vendor Job Response (Agnes)
-    Route::middleware('role:vendor')->group(function () {
+    Route::middleware(['role:vendor', EnsureApprovedVendor::class])->group(function () {
         Route::get('/vendor/job-offers', [VendorJobController::class, 'index'])
             ->name('api.vendor.job-offers.index');
 
@@ -277,7 +287,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Modul Vendor Progress Update (Agnes)
-    Route::middleware('role:vendor')->group(function () {
+    Route::middleware(['role:vendor', EnsureApprovedVendor::class])->group(function () {
+        Route::get('/vendor/job-history', [EventOperationsController::class, 'vendorHistory']);
         Route::get('/vendor/active-jobs', [VendorProgressController::class, 'index'])
             ->name('api.vendor.active-jobs.index');
 
@@ -300,6 +311,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/payments/{payment}/invoice', [InvoiceController::class, 'clientInvoice'])
         ->name('api.payments.invoice');
     Route::get('/vendor-assignments/{assignment}/invoice', [InvoiceController::class, 'vendorInvoice'])
-        ->middleware('role:vendor,eo')
+        ->middleware(['role:vendor,eo', EnsureApprovedVendor::class])
         ->name('api.vendor-assignments.invoice');
 });
