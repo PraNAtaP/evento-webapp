@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\SeasonalForecastService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -78,7 +79,7 @@ class SeasonForecastTest extends TestCase
                 'hujan_mm_bulan' => 180.0,
                 'suhu_max' => 32.0,
                 'suhu_min' => 24.0,
-                'musim' => 'Musim hujan / cenderung basah',
+                'musim' => 'Curah hujan menengah (cuaca bisa berubah)',
             ]);
 
         Http::assertSent(function ($request): bool {
@@ -105,35 +106,35 @@ class SeasonForecastTest extends TestCase
     public static function categoryProvider(): array
     {
         return [
-            'sangat basah' => [350.0, '⛈️', 'Musim hujan (sangat basah)', 'Prioritaskan venue indoor atau gedung tertutup.', [
+            'sangat tinggi' => [550.0, '⛈️', 'Curah hujan sangat tinggi (cenderung sangat basah)', 'Prioritaskan venue indoor atau gedung tertutup.', [
                 'Hindari acara outdoor murni.',
                 'Pastikan area parkir dan akses masuk ternaung.',
                 'Siapkan jalur tamu yang tidak becek.',
             ]],
-            'batas 300' => [300.0, '⛈️', 'Musim hujan (sangat basah)', 'Prioritaskan venue indoor atau gedung tertutup.', [
+            'batas 500' => [500.0, '⛈️', 'Curah hujan sangat tinggi (cenderung sangat basah)', 'Prioritaskan venue indoor atau gedung tertutup.', [
                 'Hindari acara outdoor murni.',
                 'Pastikan area parkir dan akses masuk ternaung.',
                 'Siapkan jalur tamu yang tidak becek.',
             ]],
-            'cenderung basah' => [200.0, '🌧️', 'Musim hujan / cenderung basah', 'Pilih venue indoor, atau outdoor yang punya atap/tenda permanen.', [
+            'tinggi' => [350.0, '🌧️', 'Curah hujan tinggi (cenderung musim hujan)', 'Pilih venue indoor, atau outdoor yang punya atap/tenda permanen.', [
                 'Siapkan tenda cadangan.',
                 'Sediakan payung untuk tamu.',
                 'Pertimbangkan jadwal acara siang agar hujan sore tidak mengganggu.',
             ]],
-            'batas 150' => [150.0, '🌧️', 'Musim hujan / cenderung basah', 'Pilih venue indoor, atau outdoor yang punya atap/tenda permanen.', [
+            'batas 300' => [300.0, '🌧️', 'Curah hujan tinggi (cenderung musim hujan)', 'Pilih venue indoor, atau outdoor yang punya atap/tenda permanen.', [
                 'Siapkan tenda cadangan.',
                 'Sediakan payung untuk tamu.',
                 'Pertimbangkan jadwal acara siang agar hujan sore tidak mengganggu.',
             ]],
-            'pancaroba' => [120.0, '🌦️', 'Peralihan (pancaroba)', 'Pilih venue semi-outdoor atau outdoor dengan rencana cadangan.', [
+            'menengah' => [200.0, '🌦️', 'Curah hujan menengah (cuaca bisa berubah)', 'Pilih venue semi-outdoor atau outdoor dengan rencana cadangan.', [
                 'Cuaca bisa berubah cepat, siapkan tenda cadangan.',
                 'Pantau forecast jangka pendek saat H-14.',
             ]],
-            'batas 100' => [100.0, '🌦️', 'Peralihan (pancaroba)', 'Pilih venue semi-outdoor atau outdoor dengan rencana cadangan.', [
+            'batas 100' => [100.0, '🌦️', 'Curah hujan menengah (cuaca bisa berubah)', 'Pilih venue semi-outdoor atau outdoor dengan rencana cadangan.', [
                 'Cuaca bisa berubah cepat, siapkan tenda cadangan.',
                 'Pantau forecast jangka pendek saat H-14.',
             ]],
-            'kemarau' => [40.0, '☀️', 'Musim kemarau / cenderung kering', 'Venue outdoor relatif aman, tapi pilih yang teduh atau sejuk.', [
+            'rendah' => [40.0, '☀️', 'Curah hujan rendah (cenderung kering)', 'Venue outdoor relatif aman, tapi pilih yang teduh atau sejuk.', [
                 'Cari area teduh, pepohonan, atau ventilasi bagus.',
                 'Sediakan air minum dan kipas/pendingin.',
                 'Hindari acara tengah hari di area terbuka.',
@@ -206,15 +207,26 @@ class SeasonForecastTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_date_more_than_270_days_ahead_returns_422(): void
+    public function test_date_more_than_max_days_ahead_returns_422(): void
     {
         Http::fake();
 
-        $this->postForecast($this->payload(['tanggal' => '2027-07-30']))
+        $tanggal = Carbon::now()->addDays(SeasonalForecastService::MAX_DAYS_AHEAD + 1)->toDateString();
+
+        $this->postForecast($this->payload(['tanggal' => $tanggal]))
             ->assertStatus(422)
             ->assertJsonStructure(['message']);
 
         Http::assertNothingSent();
+    }
+
+    public function test_date_exactly_max_days_ahead_is_accepted(): void
+    {
+        Http::fake(['seasonal-api.open-meteo.com/*' => Http::response($this->fakeForecast(50.0))]);
+
+        $tanggal = Carbon::now()->addDays(SeasonalForecastService::MAX_DAYS_AHEAD)->toDateString();
+
+        $this->postForecast($this->payload(['tanggal' => $tanggal]))->assertOk();
     }
 
     public function test_coordinates_outside_indonesia_return_422(): void
@@ -251,16 +263,18 @@ class SeasonForecastTest extends TestCase
         Http::fake([
             'seasonal-api.open-meteo.com/*' => Http::response([
                 'error' => true,
-                'reason' => "Parameter 'end_date' is out of allowed range from 2025-09-01 to 2027-05-18",
+                'reason' => "Parameter 'start_date' is out of allowed range from 2025-09-01 to 2027-07-21",
             ], 400),
         ]);
 
-        $response = $this->postForecast($this->payload(['tanggal' => '2027-05-15']));
+        // Lolos cek lokal (di bawah batas), tapi ditolak API.
+        $tanggal = Carbon::now()->addDays(SeasonalForecastService::MAX_DAYS_AHEAD - 2)->toDateString();
 
-        $response->assertStatus(422)
-            ->assertJson([
-                'message' => 'Tanggal acara di luar rentang perkiraan Open-Meteo (saat ini hanya mencakup hingga sekitar 6-7 bulan ke depan).',
-            ]);
+        $response = $this->postForecast($this->payload(['tanggal' => $tanggal]));
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('di luar rentang', $response->json('message'));
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), 'seasonal-api.open-meteo.com')); // bukti bahwa penolakan datang dari API, bukan cek lokal
     }
 
     public function test_null_precipitation_data_returns_422(): void
@@ -280,7 +294,7 @@ class SeasonForecastTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJson([
-                'message' => 'Data perkiraan musim belum tersedia untuk tanggal ini (Open-Meteo saat ini hanya mencakup hingga sekitar 6 bulan ke depan).',
+                'message' => 'Data perkiraan musim belum tersedia untuk tanggal ini (Open-Meteo saat ini hanya mencakup sekitar 180 hari ke depan).',
             ]);
     }
 
