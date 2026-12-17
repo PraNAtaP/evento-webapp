@@ -36,7 +36,7 @@ class AdminActionItemController extends Controller
                 ->whereHas('event', fn ($query) => $query->where('kanban_status', Event::VENDOR_MANAGEABLE_STATUS))
                 ->count(),
             'vendor_payouts_pending' => EventVendorAssignment::where('eo_offer_status', 'accepted')
-                ->where('payout_status', 'pending')
+                ->where('payout_status', 'unpaid')
                 ->whereHas('event', fn ($query) => $query->whereIn('kanban_status', ['on_progress', 'done']))
                 ->count(),
         ];

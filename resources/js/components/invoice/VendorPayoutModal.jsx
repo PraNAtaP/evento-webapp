@@ -276,7 +276,7 @@ export default function VendorPayoutModal({ assignmentId, isEo = false, onClose,
                                         </label>
                                         <input
                                             type="number"
-                                            defaultValue={invoiceData.assignment.locked_price}
+                                            defaultValue={invoiceData.assignment.vendor_fee ?? invoiceData.assignment.locked_price}
                                             onChange={(e) => setNominal(e.target.value)}
                                             className="w-full text-xs font-bold px-3 py-2 bg-white rounded-xl border border-[#E8E2D7] focus:outline-hidden focus:ring-1 focus:ring-[#657166]"
                                             required
